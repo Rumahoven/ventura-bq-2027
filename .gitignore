@@ -1,0 +1,8 @@
+coros/.plan_state.json
+coros/all_records.json
+coros/laps/
+coros/*.txt
+coros/coros_plan.json
+coros/__pycache__/
+ventura-dashboard.html
+.DS_Store
