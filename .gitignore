@@ -3,6 +3,7 @@ coros/all_records.json
 coros/laps/
 coros/*.txt
 coros/coros_plan.json
+coros/sync.log
 coros/__pycache__/
 ventura-dashboard.html
 .DS_Store

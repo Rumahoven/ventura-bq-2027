@@ -23,6 +23,7 @@
   --ease-out:cubic-bezier(.22,1,.36,1); --ease-spring:cubic-bezier(.34,1.45,.64,1); --t-feedback:220ms;
 }
 *,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
 html{background:var(--ground);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--font);font-size:var(--step-body);line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:clip}
 body.has-world{background:transparent}
@@ -186,6 +187,23 @@ main{padding-top:clamp(96px,12vh,120px);padding-bottom:clamp(72px,10vh,120px)}
 .wk-cp{display:inline-block;vertical-align:middle;margin:-12px -12px -12px -4px;padding:12px;line-height:0;color:#ddb456;cursor:pointer;opacity:.85}
 .wk-cp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .wk-cp:hover{opacity:1}.wk-cp:active svg{transform:scale(.85)}
+.wk-chev{width:16px;height:16px;color:var(--ink-quiet);transition:transform 280ms var(--ease-out),color 200ms ease;flex:none}
+.wk.open .wk-chev{transform:rotate(180deg);color:var(--gold-light)}
+.wk-row__end{display:inline-flex;align-items:center;gap:10px}
+.sum-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.sum-item{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px 14px}
+.sum-item__k{display:block;font-size:.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-quiet);margin-bottom:4px}
+.sum-item__v{display:block;font-size:.9375rem;font-weight:600;color:var(--ink);line-height:1.35}
+.sum-gain{font-size:.9375rem;color:var(--ink-soft);line-height:1.5;padding-top:2px}
+.sum-gain b{color:var(--gold-light);font-weight:600}
+.rec-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:.78rem;font-weight:600;white-space:nowrap;background:rgba(78,191,165,.14);color:#8de3cf;border:1px solid rgba(78,191,165,.3)}
+.rec-pill.hold{background:rgba(255,215,104,.14);color:#ffe494;border-color:rgba(255,215,104,.35)}
+.done-group{margin-bottom:10px;border:1px solid rgba(255,255,255,.1);border-radius:18px;background:rgba(255,255,255,.025);overflow:hidden}
+.done-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;background:none;border:0;color:var(--ink-soft);font:600 .875rem var(--font);cursor:pointer;text-align:left;transition:background-color 180ms ease,color 180ms ease}
+.done-btn:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+.done-btn__meta{display:inline-flex;align-items:center;gap:8px;font-size:.8125rem;color:var(--ink-quiet);font-weight:600}
+.done-body{padding:4px 8px 8px}
+@media (max-width:560px){.cue-card__top{grid-template-columns:1fr auto;gap:10px}.cue-card__top>div:last-child{grid-column:1 / -1}}
 @media (max-width:520px){.wk-days{padding-left:0}}
 .d-row{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:start;width:100%;text-align:left;padding:10px;border-radius:14px;transition:background-color var(--t-feedback)}
 button.d-row:hover{background:rgba(255,255,255,.06)}
@@ -289,8 +307,8 @@ html,body{overscroll-behavior-y:contain}
 
 /* motion */
 [data-reveal]{opacity:1}
-.js [data-reveal]{opacity:0;transform:translateY(20px)}
-.js [data-reveal].in{opacity:1;transform:none;transition:opacity .8s var(--ease-out),transform .8s var(--ease-out);transition-delay:calc(var(--i,0) * 70ms)}
+.js [data-reveal]{opacity:0;transform:translateY(10px)}
+.js [data-reveal].in{opacity:1;transform:none;transition:opacity .36s var(--ease-out),transform .36s var(--ease-out);transition-delay:calc(var(--i,0) * 30ms)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.js [data-reveal]{opacity:1;transform:none}.worlds__img{transform:none!important}}
 </style>
 
@@ -379,13 +397,13 @@ __SPRITE__
 <footer class="wrap"><p>Data from COROS Training Hub. Background photography from Fuelstate. Training analysis, not medical advice.</p></footer>
 
 <div class="ptr glass glass--deep" id="ptr" aria-live="polite"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span id="ptr-t">Pull to refresh</span></div>
-<div class="toast glass glass--deep" id="toast" role="status" aria-live="polite">Copied. Paste it to Claude.</div>
+<div class="toast glass glass--deep" id="toast" role="status" aria-live="polite">Copied. Paste it in Antigravity.</div>
 
 <script>
 document.documentElement.classList.add('js');
 document.body.classList.add('has-world');
 const D=/*__DATA__*/null;
-const REFRESH=`Refresh my Ventura BQ Build dashboard (https://claude.ai/artifact/51QaT8NQ9B4iJVS6mdxaRa): pull my latest COROS activities, laps, training load, resting HR and HRV, rebuild it and republish to the same link. Flag anything in the new runs that should change this week's plan.`;
+const REFRESH=`Refresh my Ventura BQ Build dashboard: pull my latest COROS activities, laps, training load, resting HR and HRV, rebuild it and push to GitHub Pages. Flag anything in the new runs that should change this week's plan.`;
 const $=s=>document.querySelector(s);
 const NS='http://www.w3.org/2000/svg';
 const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
@@ -408,7 +426,7 @@ const wavg=(a,f,w)=>{const W=a.reduce((t,x)=>t+w(x),0);return W?a.reduce((t,x)=>
 /* copy */
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
 function fallbackCopy(txt){let b=$('.copybox');if(b)b.remove();b=document.createElement('div');b.className='copybox glass glass--deep';b.innerHTML='<p>Copying is blocked here. Select the text and copy it:</p><textarea readonly id="copy-text"></textarea><button class="btn btn--gold" type="button">Done</button>';document.body.appendChild(b);const ta=b.querySelector('textarea');ta.value=typeof txt==='string'?txt:REFRESH;ta.focus();ta.select();b.querySelector('button').onclick=()=>b.remove()}
-document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{try{navigator.clipboard.writeText(REFRESH).then(()=>toast('Copied. Paste it to Claude.'),fallbackCopy)}catch(e){fallbackCopy()}}));
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>{try{navigator.clipboard.writeText(REFRESH).then(()=>toast('Copied. Paste it in Antigravity.'),fallbackCopy)}catch(e){fallbackCopy()}}));
 
 /* specular glass */
 document.addEventListener('pointermove',e=>{const g=e.target.closest&&e.target.closest('.glass');if(!g)return;const r=g.getBoundingClientRect();g.style.setProperty('--mx',`${e.clientX-r.left}px`);g.style.setProperty('--my',`${e.clientY-r.top}px`)},{passive:true});
@@ -445,26 +463,31 @@ function show(v,push){if(!VIEWS.includes(v))v='weeks';
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===v));
   const w=$('#view-'+v).dataset.world;document.querySelectorAll('.worlds__img').forEach(i=>i.classList.toggle('is-active',i.dataset.world===w));
   if(!built[v]){built[v]=1;v==='trends'?buildTrends():buildRace()}
-  store.set('cim.view',v);if(push)history.replaceState(null,'','#'+v);window.scrollTo({top:0,behavior:'instant'});reveal();}
+  store.set('ventura.view',v);if(push)history.replaceState(null,'','#'+v);window.scrollTo({top:0,behavior:'instant'});reveal();}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab,true)));
+$('.nav__brand').addEventListener('click',e=>{e.preventDefault();show('weeks',true)});
 let lastY=0;addEventListener('scroll',()=>{const h=document.documentElement,y=h.scrollTop,nav=document.querySelector('.nav');if(y>lastY+6&&y>90)nav.classList.add('is-hidden');else if(y<lastY-6||y<90)nav.classList.remove('is-hidden');lastY=y;const p=h.scrollTop/Math.max(1,h.scrollHeight-h.clientHeight);document.querySelector('.nav__progress').style.setProperty('--progress',p.toFixed(3));document.body.dataset.dim=h.scrollTop>window.innerHeight*.5},{passive:true});
 
 /* WEEKS */
 (function(){
   const days=Math.max(0,Math.round((day(RACE)-day(ASOF))/864e5)),w=weeks[curIdx];
   $('#hero-lead').innerHTML=`Week ${w.n} of ${weeks.length} · <span class="num">${days}</span> days to Ventura · synced ${fD(SYNC)}`;
-  const st=weekStats(w),pct=st.planned?Math.min(1,st.actual/st.planned):0,C=2*Math.PI*26;
-  const today=w.days.find(d=>d.date===ASOF)||w.days.find(d=>d.date>ASOF)||w.days[w.days.length-1];
-  $('#week-card').innerHTML=`<div class="cue-card__top"><div><span class="cue-card__brand">WEEK ${w.n} · ${w.name.toUpperCase()}</span><span class="cue-card__name">${today.title}</span></div>
-    <div class="cue-card__time"><span class="cue-card__clock num">${r1(st.actual)}</span><span class="cue-card__label">OF ${r1(st.planned)} MI</span></div>
-    <div class="ring"><svg viewBox="0 0 58 58"><circle class="ring__track" cx="29" cy="29" r="26"/><circle class="ring__fill" cx="29" cy="29" r="26" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}"/></svg><span class="num">${Math.round(pct*100)}%</span></div></div>
-    <p class="body" style="font-size:1rem">${today.date===ASOF?'Today':fW(today.date)+' '+fD(today.date)}${today.detail?': '+today.detail:''}</p>`;
-  const nxt=weeks.flatMap(x=>x.days).filter(d=>d.date>ASOF&&RUNK.has(d.kind)&&d.mi).slice(0,3);
-  $('#up-next').innerHTML=nxt.map((d,i)=>`<div class="glass glass--deep next-row" data-reveal style="--i:${3+i}"><span class="chip-ico">${ic(KICO[d.kind])}</span><span><span class="next-row__brand">${fW(d.date).toUpperCase()} ${fD(d.date).toUpperCase()}</span><span class="next-row__name">${d.title}</span></span><span class="next-row__time num">${d.mi}<small>mi</small></span></div>`).join('');
-  const key=weeks.flatMap(x=>x.days).find(d=>d.date>=ASOF&&['quality','long','test','race'].includes(d.kind));
-  const tot=runs.filter(r=>r.date>=START).reduce((t,r)=>t+r.mi,0);$('#ledger-total').textContent=`${r1(tot)} mi so far`;
+  const st=weekStats(w),rec=recovery();
+  const qDay=w.days.find(d=>d.kind==='quality'),lDay=w.days.find(d=>d.kind==='long'||d.kind==='race'),mDay=w.days.find(d=>d.kind==='ml');
+  const recBadge=rec.lastR?`<span class="rec-pill${rec.go?'':' hold'}">RHR ${rec.lastR[1]} · HRV ${rec.lastH?rec.lastH[1]+'ms':'–'} · ${rec.go?'GO':'HOLD'}</span>`:'';
+  $('#week-card').innerHTML=`<div class="cue-card__top"><div><span class="cue-card__brand">WEEK ${w.n} · ${w.phase.toUpperCase()}</span><span class="cue-card__name">${w.name}</span></div>
+    <div class="cue-card__time"><span class="cue-card__clock num">${r1(st.planned)}</span><span class="cue-card__label">${st.actual>0?`${r1(st.actual)} MI DONE`:'MI PLANNED'}</span></div>
+    <div>${recBadge}</div></div>
+    <div class="sum-grid">
+      <div class="sum-item"><span class="sum-item__k">Quality work</span><span class="sum-item__v">${w.note||'Easy aerobic week'}</span></div>
+      <div class="sum-item"><span class="sum-item__k">Key sessions</span><span class="sum-item__v">${[qDay?`Tue: ${qDay.title.replace(/^\d+(\.\d+)? mi · /,'')}`:null,mDay?`Thu: ${mDay.mi} mi ML`:null,lDay?`Sat: ${lDay.title}`:null].filter(Boolean).join(' · ')}</span></div>
+    </div>
+    <p class="sum-gain"><b>What you're gaining:</b> ${w.focus}</p>`;
+  const nxt=weeks.flatMap(x=>x.days).filter(d=>d.date>=ASOF&&RUNK.has(d.kind)&&d.mi).slice(0,3);
+  $('#up-next').innerHTML=nxt.map((d,i)=>`<div class="glass glass--deep next-row" data-reveal style="--i:${3+i}"><span class="chip-ico">${ic(KICO[d.kind])}</span><span><span class="next-row__brand">${d.date===ASOF?'TODAY · ':''}${fW(d.date).toUpperCase()} ${fD(d.date).toUpperCase()}</span><span class="next-row__name">${d.title}</span></span><span class="next-row__time num">${d.mi}<small>mi</small></span></div>`).join('');
+  const tot=runs.filter(r=>r.date>=weeks[0].start).reduce((t,r)=>t+r.mi,0);$('#ledger-total').textContent=`${r1(tot)} mi in build`;
 })();
-let openW=store.get('cim.open');openW=openW===null?curIdx:+openW;
+let openW=store.get('ventura.open');openW=openW===null?curIdx:+openW;
 function dayRow(r,j){const p=r.plan,has=r.runs.length,mi=r.runs.reduce((t,x)=>t+x.mi,0),secs=r.runs.reduce((t,x)=>t+x.secs,0),hr=wavg(r.runs.filter(x=>x.hr),x=>x.hr,x=>x.secs);
   const title=p?p.title:(r.runs[0].name||'Run'),sub=p?(p.detail||''):'Not on the plan',st=(r.status==='Moved'?`RAN ${fW(r.moved)}`:r.status).toUpperCase(),tag=has?'button':'div';
   return `<div class="d${r.date===ASOF?' today':''}"><${tag} class="d-row" ${has?`type="button" data-j="${j}" aria-expanded="false"`:''}><span class="d-date">${fW(r.date)}<span>${fD(r.date)}</span></span><span class="d-t"><b>${title}</b>${sub?`<span>${sub}</span>`:''}</span><span class="d-s s-${r.status}"><b>${st}</b>${has?`<span class="num">${r1(mi)} mi · ${fP(secs/mi)} · ${Math.round(hr)}</span>`:p&&p.mi&&RUNK.has(p.kind)?`<span class="num">${p.mi} mi</span>`:''}</span></${tag}>${has?'<div class="splits" hidden></div>':''}</div>`}
@@ -496,23 +519,54 @@ const TR={
  thr:['Threshold','Average rep pace for each threshold or fitness-test session, labeled with rep HR. The dashed line is your COROS threshold, 6:10. Same pace at lower HR means threshold is improving.',thrChart],
  mp:['Race-pace HR','Every marathon-pace block of 2 miles or more. Dot size is miles; the dashed line is the 166 cap.',mpChart],
  rec:['Recovery','7-day averages of resting HR (red) and sleep HRV (blue; the band is your normal range). Daily readings are faint. These drive the go or hold call before each Saturday.',recChart]};
-let curT=store.get('cim.trend')||'mp';if(!TR[curT])curT='mp';
-/* spring height: same feel as fuelstate.app's questions (expo.out open, expo.inOut close) */
+let curT=store.get('ventura.trend')||'mp';if(!TR[curT])curT='mp';
+/* spring height: cancellation-safe animations so rapid taps never get stuck */
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
-const E_OPEN='cubic-bezier(0.16,1,0.3,1)',E_CLOSE='cubic-bezier(0.87,0,0.13,1)';
-function springOpen(el){el.hidden=false;if(RM.matches)return;const h=el.scrollHeight;el.style.overflow='hidden';const a=el.animate([{height:'0px',opacity:0},{height:h+'px',opacity:1}],{duration:600,easing:E_OPEN});a.onfinish=()=>{el.style.overflow=''}}
-function springClose(el,done){if(RM.matches){el.hidden=true;done&&done();return}const h=el.offsetHeight;el.style.overflow='hidden';const a=el.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0}],{duration:450,easing:E_CLOSE});a.onfinish=()=>{el.hidden=true;el.style.overflow='';done&&done()}}
-function springSwap(box,render){const h0=box.offsetHeight;render();if(RM.matches)return;const h1=box.offsetHeight;if(Math.abs(h1-h0)<2)return;box.style.overflow='hidden';const a=box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:600,easing:E_OPEN});a.onfinish=()=>{box.style.overflow=''};[...box.children].forEach(c=>c.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,easing:E_OPEN}))}
+const E_OPEN='cubic-bezier(0.16,1,0.3,1)',E_CLOSE='cubic-bezier(0.4,0,0.2,1)';
+function springOpen(el){
+  if(el._anim){el._anim.cancel();el._anim=null}
+  el.hidden=false;
+  if(RM.matches){el.style.overflow='';el.style.height='';return}
+  const h=el.scrollHeight;
+  el.style.overflow='hidden';
+  const a=el.animate([{height:'0px',opacity:0},{height:h+'px',opacity:1}],{duration:320,easing:E_OPEN});
+  el._anim=a;
+  a.onfinish=()=>{if(el._anim===a){el._anim=null;el.style.overflow='';el.style.height=''}};
+}
+function springClose(el,done){
+  if(el._anim){el._anim.cancel();el._anim=null}
+  if(RM.matches||el.hidden){el.hidden=true;el.style.overflow='';done&&done();return}
+  const h=el.offsetHeight;
+  if(!h){el.hidden=true;done&&done();return}
+  el.style.overflow='hidden';
+  const a=el.animate([{height:h+'px',opacity:1},{height:'0px',opacity:0}],{duration:240,easing:E_CLOSE});
+  el._anim=a;
+  a.onfinish=()=>{if(el._anim===a){el._anim=null;el.hidden=true;el.style.overflow='';el.style.height='';done&&done()}};
+}
+function springSwap(box,render){const h0=box.offsetHeight;render();if(RM.matches)return;const h1=box.offsetHeight;if(Math.abs(h1-h0)<2)return;box.style.overflow='hidden';const a=box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:320,easing:E_OPEN});a.onfinish=()=>{box.style.overflow=''}}
 
-/* weekly ledger: rows toggle in place */
+/* weekly ledger: completed weeks collapse into an expandable drawer; active/future rows toggle in place */
+const CHEV='<svg class="wk-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function wkRowHTML(w,i,max){const st=weekStats(w),past=w.end<ASOF,cur=i===curIdx,race=w.days.some(d=>d.kind==='race'),under=past&&st.actual<st.planned*.85,val=past||cur?st.actual:st.planned;
+  return `<div class="wk${i===openW?' open':''}" data-i="${i}" data-reveal style="--i:${i%8}"><button class="wk-row" type="button" aria-expanded="${i===openW}">
+    <span class="chip-ico ${cur?'goldc':past?(under?'cue':'ok'):''}">${ic(race?'i-flag':cur?'i-run':past?'i-check':'i-calendar')}</span>
+    <span><span class="wk-row__name">Week ${w.n} · ${w.name}<span class="wk-cp" role="button" tabindex="0" aria-label="Copy week ${w.n}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg></span></span><span class="wk-row__sub">${fD(w.start)} – ${fD(w.end)}${past||cur?` · ${r1(st.planned)} planned`:''}</span>
+    <span class="wk-row__track"><i class="pl" style="width:${Math.min(100,st.planned/max*100)}%"></i>${past||cur?`<i class="ac${cur?' now':race?' race':under?' under':''}" style="width:${Math.min(100,st.actual/max*100)}%"></i>`:''}</span></span>
+    <span class="wk-row__end"><span class="wk-row__mi num${past||cur?'':' future'}">${r1(val)}<small>${past?'MI RUN':cur?'SO FAR':'PLANNED'}</small></span>${CHEV}</span></button>
+    <div class="wk-days" ${i===openW?'':'hidden'}>${i===openW?daysHTML(i):''}</div></div>`}
 function ledger(){const max=68;
-  $('#ledger').innerHTML=weeks.map((w,i)=>{const st=weekStats(w),past=w.end<ASOF,cur=i===curIdx,race=w.days.some(d=>d.kind==='race'),under=past&&st.actual<st.planned*.85,val=past||cur?st.actual:st.planned;
-    return `<div class="wk${i===openW?' open':''}" data-i="${i}" data-reveal style="--i:${i%8}"><button class="wk-row" type="button" aria-expanded="${i===openW}">
-      <span class="chip-ico ${cur?'goldc':past?(under?'cue':'ok'):''}">${ic(race?'i-flag':cur?'i-run':past?'i-check':'i-calendar')}</span>
-      <span><span class="wk-row__name">Week ${w.n} · ${w.name}<span class="wk-cp" role="button" tabindex="0" aria-label="Copy week ${w.n}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg></span></span><span class="wk-row__sub">${fD(w.start)} – ${fD(w.end)}${past||cur?` · ${r1(st.planned)} planned`:''}</span>
-      <span class="wk-row__track"><i class="pl" style="width:${Math.min(100,st.planned/max*100)}%"></i>${past||cur?`<i class="ac${cur?' now':race?' race':under?' under':''}" style="width:${Math.min(100,st.actual/max*100)}%"></i>`:''}</span></span>
-      <span class="wk-row__mi num${past||cur?'':' future'}">${r1(val)}<small>${past?'MI RUN':cur?'SO FAR':'PLANNED'}</small></span></button>
-      <div class="wk-days" ${i===openW?'':'hidden'}>${i===openW?daysHTML(i):''}</div></div>`}).join('');
+  const doneIdx=[],liveIdx=[];
+  weeks.forEach((w,i)=>{(w.end<ASOF?doneIdx:liveIdx).push(i)});
+  let html='';
+  if(doneIdx.length){
+    const doneMi=doneIdx.reduce((t,i)=>t+weekStats(weeks[i]).actual,0);
+    const doneOpen=store.get('ventura.doneOpen')==='1';
+    html+=`<div class="done-group"><button class="done-btn" type="button" id="done-toggle" aria-expanded="${doneOpen}"><span>Completed weeks (${doneIdx.length})</span><span class="done-btn__meta num">${r1(doneMi)} mi · ${doneOpen?'Hide':'Show'}</span></button><div class="done-body" id="done-body" ${doneOpen?'':'hidden'}>${doneIdx.map(i=>wkRowHTML(weeks[i],i,max)).join('')}</div></div>`;
+  }
+  html+=liveIdx.map(i=>wkRowHTML(weeks[i],i,max)).join('');
+  $('#ledger').innerHTML=html;
+  const dt=$('#done-toggle');
+  if(dt)dt.onclick=()=>{const b=$('#done-body'),open=b.hidden;dt.setAttribute('aria-expanded',open);store.set('ventura.doneOpen',open?'1':'0');const meta=dt.querySelector('.done-btn__meta');meta.textContent=meta.textContent.replace(open?'Show':'Hide',open?'Hide':'Show');if(open)springOpen(b);else springClose(b)};
   $('#ledger').querySelectorAll('.wk-cp').forEach(c=>{const go=e=>{e.stopPropagation();e.preventDefault();copyCaption(+c.closest('.wk').dataset.i)};c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')go(e)}});
   $('#ledger').querySelectorAll('.wk').forEach(wk=>{wireDays(wk);wk.querySelector('.wk-row').onclick=()=>toggleWeek(+wk.dataset.i)});
 }
@@ -526,16 +580,16 @@ function copyCaption(i){const t=caption(i);try{navigator.clipboard.writeText(t).
 function wireDays(wk){const rows=weekRows(weeks[+wk.dataset.i]);wk.querySelectorAll('button.d-row').forEach(b=>b.onclick=()=>{const box=b.nextElementSibling,open=box.hidden;b.setAttribute('aria-expanded',open);
   if(open){if(!box.dataset.r){box.dataset.r=1;splits(box,rows[+b.dataset.j])}springOpen(box)}else springClose(box)})}
 function toggleWeek(i){const L=$('#ledger'),prev=openW>=0?L.querySelector(`.wk[data-i="${openW}"]`):null,next=L.querySelector(`.wk[data-i="${i}"]`);
-  const openNext=()=>{const box=next.querySelector('.wk-days');box.innerHTML=daysHTML(i);wireDays(next);next.classList.add('open');next.querySelector('.wk-row').setAttribute('aria-expanded',true);springOpen(box);openW=i;store.set('cim.open',i)};
+  const openNext=()=>{const box=next.querySelector('.wk-days');box.innerHTML=daysHTML(i);wireDays(next);next.classList.add('open');next.querySelector('.wk-row').setAttribute('aria-expanded',true);springOpen(box);openW=i;store.set('ventura.open',i)};
   if(prev){prev.classList.remove('open');prev.querySelector('.wk-row').setAttribute('aria-expanded',false);springClose(prev.querySelector('.wk-days'))}
-  if(openW===i){openW=-1;store.set('cim.open',-1);return}
+  if(openW===i){openW=-1;store.set('ventura.open',-1);return}
   openNext();
 }
 
 /* trends switcher with spring resize */
 function trends(first){const draw=()=>{$('#trend-name').textContent=TR[curT][0];$('#why').textContent=TR[curT][1];$('#tbody').innerHTML='';TR[curT][2]($('#tbody'))};
   $('#seg').innerHTML=Object.entries(TR).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${k===curT}">${v[0]}</button>`).join('');
-  $('#seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.k===curT)return;curT=b.dataset.k;store.set('cim.trend',curT);
+  $('#seg').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.k===curT)return;curT=b.dataset.k;store.set('ventura.trend',curT);
     $('#seg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===curT));springSwap($('#trend-body'),draw)});
   draw();
 }
@@ -545,7 +599,7 @@ let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(bui
 function svgBox(p,h){const d=document.createElement('div');d.className='chart';d.setAttribute('data-ui','');p.appendChild(d);const W=Math.max(280,Math.round(d.clientWidth-24));const H=W<480?Math.round(h*.82):h;const s=el('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img'},d);s.W=W;s.H=H;s.sm=W<480;return s}
 function tbl(p,html){const t=document.createElement('div');t.className='tbl';t.setAttribute('data-ui','');t.innerHTML=html;p.appendChild(t)}
 const grid=(s,L,R,y,lab,c)=>{el('line',{x1:L,x2:R,y1:y,y2:y,stroke:'rgba(255,255,255,.08)'},s);tx(s,L-6,y+4,lab,{'text-anchor':'end',fill:c||'rgba(245,245,243,.62)'})};
-const months=(s,x,B)=>[['2026-08-01','Aug'],['2026-09-01','Sep'],['2026-10-01','Oct'],['2026-11-01','Nov'],['2026-12-01','Dec']].forEach(([d,l])=>{const X=x(d);if(X>30&&X<s.W-10)tx(s,X,B+18,l,{'text-anchor':'middle'})});
+const months=(s,x,B)=>[['2026-08-01','Aug'],['2026-09-01','Sep'],['2026-10-01','Oct'],['2026-11-01','Nov'],['2026-12-01','Dec'],['2027-01-01','Jan'],['2027-02-01','Feb']].forEach(([d,l])=>{const X=x(d);if(X>30&&X<s.W-10)tx(s,X,B+18,l,{'text-anchor':'middle'})});
 /* labels that never overlap: try above, then below, else skip */
 function labels(s,items){const boxes=[];items.sort((a,b)=>a.x-b.x).forEach(it=>{const w=it.t.length*6.6+4,h=14;
   for(const dy of [-(it.r||6)-6,(it.r||6)+16]){const bx={x:it.x-w/2,y:it.y+dy-11,w,h};if(bx.x<2||bx.x+w>s.W-2)continue;
@@ -556,14 +610,14 @@ function easyChart(p){const wk=weeks.filter(w=>w.start<=ASOF).map(w=>{const e=ru
   el('polyline',{points:wk.map((x,i)=>`${L+i*X},${yh(x.hr)}`).join(' '),fill:'none',stroke:'#e05555','stroke-width':2,'stroke-dasharray':'5 4'},s);
   el('polyline',{points:wk.map((x,i)=>`${L+i*X},${yp(x.p)}`).join(' '),fill:'none',stroke:'#4ebfa5','stroke-width':3,'stroke-linejoin':'round'},s);
   wk.forEach((x,i)=>{tip(el('circle',{cx:L+i*X,cy:yp(x.p),r:4.5,fill:'#4ebfa5'},s),`W${x.w.n}: ${fP(x.p)} at ${Math.round(x.hr)} bpm`);if(!s.sm||i%2===0||i===wk.length-1)tx(s,L+i*X,B+18,'W'+x.w.n,{'text-anchor':'middle'})})}
-function thrChart(p){const ss=runs.filter(r=>/Threshold|Interval|Fitness/i.test(r.name||'')).map(r=>{const reps=r.s.filter(x=>x.p<=412&&x.d>=.4&&x.d<1.2);return {r,reps,p:wavg(reps,x=>x.p,x=>x.d),hr:wavg(reps,x=>x.hr,x=>x.d)}}).filter(x=>x.reps.length>=2);
-  const s=svgBox(p,260),L=44,R=s.W-14,T=24,B=s.H-28,t0=day('2026-07-30'),t1=day('2026-10-08'),x=d=>L+12+(day(d)-t0)/(t1-t0)*(R-L-24),lo=355,hi=420,y=v=>T+(v-lo)/(hi-lo)*(B-T);
+function thrChart(p){const ss=runs.filter(r=>/Threshold|Sub-T|Interval|Fitness|1 mi|1 km/i.test(r.name||'')).map(r=>{const reps=r.s.filter(x=>x.p<=412&&x.d>=.4&&x.d<1.4);return {r,reps,p:wavg(reps,x=>x.p,x=>x.d),hr:wavg(reps,x=>x.hr,x=>x.d)}}).filter(x=>x.reps.length>=2);
+  const s=svgBox(p,260),L=44,R=s.W-14,T=24,B=s.H-28,t0=day('2026-07-30'),t1=day(ASOF),x=d=>L+12+(day(d)-t0)/Math.max(1,t1-t0)*(R-L-24),lo=355,hi=420,y=v=>T+(v-lo)/(hi-lo)*(B-T);
   [360,375,390,405,420].forEach(v=>grid(s,L,R,y(v),fP(v)));el('line',{x1:L,x2:R,y1:y(370),y2:y(370),stroke:'#ddb456','stroke-dasharray':'4 4'},s);
   ss.forEach(o=>tip(el('circle',{cx:x(o.r.date),cy:y(o.p),r:6,fill:'#4ebfa5'},s),`${fD(o.r.date)}: reps ${fP(o.p)} at ${Math.round(o.hr)} bpm`));
   labels(s,ss.map(o=>({x:x(o.r.date),y:y(o.p),r:6,t:String(Math.round(o.hr))})));months(s,x,B);
   tbl(p,`<table><thead><tr><th>Date</th><th class="hide-sm">Session</th><th class="r">Avg rep</th><th class="r">Rep HR</th></tr></thead><tbody>${ss.map(o=>`<tr><td>${fD(o.r.date)}</td><td class="hide-sm">${(o.r.name||'').replace(/ — .*/,'').replace('Running Fitness Test','Fitness test')}</td><td class="r mp">${fP(o.p)}</td><td class="r">${Math.min(...o.reps.map(x=>x.hr))}–${Math.max(...o.reps.map(x=>x.hr))}</td></tr>`).join('')}</tbody></table>`)}
 function mpChart(p){const pts=[];runs.forEach(r=>mpBlocks(r).forEach(b=>pts.push(Object.assign({date:r.date},b))));
-  const s=svgBox(p,280),L=40,R=s.W-14,T=26,B=s.H-28,t0=day('2026-08-01'),t1=day('2026-10-16'),x=d=>L+14+(day(d)-t0)/(t1-t0)*(R-L-28),y=h=>B-(h-150)/(178-150)*(B-T);
+  const s=svgBox(p,280),L=40,R=s.W-14,T=26,B=s.H-28,t0=day('2026-08-01'),t1=day(ASOF),x=d=>L+14+(day(d)-t0)/Math.max(1,t1-t0)*(R-L-28),y=h=>B-(h-150)/(178-150)*(B-T);
   [150,155,160,165,170,175].forEach(h=>grid(s,L,R,y(h),h));el('line',{x1:L,x2:R,y1:y(166),y2:y(166),stroke:'#ddb456','stroke-dasharray':'5 4','stroke-width':1.5},s);months(s,x,B);
   const rr=o=>(s.sm?4:5)+Math.sqrt(o.mi)*(s.sm?2:2.8);
   pts.forEach(o=>{const c=o.hr>=168?'#e05555':o.hr>=165?'#ffd768':'#4ebfa5';tip(el('circle',{cx:x(o.date),cy:y(Math.min(178,o.hr)),r:rr(o),fill:c,'fill-opacity':.85},s),`${fD(o.date)}: ${r1(o.mi)} mi at ${fP(o.p)}, ${Math.round(o.hr)} bpm`)});
@@ -607,5 +661,5 @@ function buildRace(){
 let io;function reveal(){const els=[...document.querySelectorAll('.view:not([hidden]) [data-reveal]:not(.in)')];if(!('IntersectionObserver' in window)){els.forEach(e=>e.classList.add('in'));return}
   io=io||new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{rootMargin:'0px 0px -6% 0px'});els.forEach(e=>io.observe(e));setTimeout(()=>els.forEach(e=>e.classList.add('in')),3000)}
 ledger();
-show((location.hash||'').slice(1)||store.get('cim.view')||'weeks');
+show((location.hash||'').slice(1)||store.get('ventura.view')||'weeks');
 </script>
