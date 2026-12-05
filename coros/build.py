@@ -1,16 +1,22 @@
-"""Build the Ventura BQ 2027 dashboard from live COROS data.
-   python3 build.py --fetch   # pull new activities, laps, load, RHR, HRV from COROS, then build
+"""Build the Ventura BQ 2027 Precision Telemetry Dashboard from live COROS data.
+   python3 build.py --fetch   # pull activities, laps, load, RHR, HRV, sleep, daily health
    python3 build.py           # rebuild from cached data
 """
-import json, re, os, subprocess, sys, datetime as dt, base64
+import json, re, os, subprocess, sys, datetime as dt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from plan import W, NOTES, LOAD_HIST
 
+RUN_TYPES = {100, 101, 102, 103}
+BIKE_TYPES = {200, 201, 202, 203, 204}
+
 def call(tool, args):
     r = subprocess.run(['coros-mcp', 'call-tool', '--tool', tool, '--arguments-json', json.dumps(args)], capture_output=True, text=True)
-    t = json.loads(r.stdout)['content'][0]['text']
+    if not r.stdout.strip():
+        return ''
+    d = json.loads(r.stdout)
+    t = d['content'][0]['text']
     try: t = json.loads(t)
     except Exception: pass
     return t
@@ -31,7 +37,6 @@ def parse_records(t):
 
 def fetch():
     recs = {r['labelId']: r for r in json.load(open(p('all_records.json')))} if os.path.exists(p('all_records.json')) else {}
-    # Refresh last 21 days to stay fast while capturing any new runs/rides
     d = max(dt.date(2026, 7, 13), TODAY - dt.timedelta(days=21)) if recs else dt.date(2026, 7, 13)
     while d <= TODAY:
         e = min(d + dt.timedelta(days=6), TODAY)
@@ -43,91 +48,159 @@ def fetch():
     os.makedirs(p('laps'), exist_ok=True)
     for r in recs.values():
         f = p('laps', r['labelId'] + '.json')
-        if r['st'] == 100 and r['date'] >= '2026-07-20' and not os.path.exists(f):
+        if r['st'] in RUN_TYPES and r['date'] >= '2026-07-20' and not os.path.exists(f):
             out = subprocess.run(['coros-mcp', 'call-tool', '--tool', 'queryActivityLapData', '--arguments-json',
-                                  json.dumps({'labelId': r['labelId'], 'sportType': 100})], capture_output=True, text=True).stdout
+                                  json.dumps({'labelId': r['labelId'], 'sportType': r['st']})], capture_output=True, text=True).stdout
             open(f, 'w').write(out)
-    for tool, args, fn in [('queryTrainingLoadAssessment', {'days': 120}, 'load.txt'),
-                           ('queryRestingHeartRate', {'days': 120}, 'rhr.txt'),
-                           ('querySleepHrv', {'startDate': '20260715', 'endDate': TODAY.strftime('%Y%m%d')}, 'hrv.txt'),
-                           ('queryFitnessAssessmentOverview', {}, 'fitness.txt'),
-                           ('queryRecoveryStatus', {}, 'recovery.txt')]:
+    for tool, args, fn in [
+        ('queryTrainingLoadAssessment', {'days': 120}, 'load.txt'),
+        ('queryRestingHeartRate', {'days': 120}, 'rhr.txt'),
+        ('querySleepHrv', {'startDate': '20260715', 'endDate': TODAY.strftime('%Y%m%d')}, 'hrv.txt'),
+        ('querySleepOverview', {'days': 30}, 'sleep.txt'),
+        ('queryDailyHealthData', {'days': 30}, 'health.txt'),
+        ('queryFitnessAssessmentOverview', {}, 'fitness.txt'),
+        ('queryRecoveryStatus', {}, 'recovery.txt'),
+    ]:
         t = call(tool, args)
         open(p(fn), 'w').write(t if isinstance(t, str) else json.dumps(t))
 
 def txt(fn):
-    t = open(p(fn)).read()
+    fp = p(fn)
+    if not os.path.exists(fp): return ''
+    t = open(fp).read()
     try: return json.loads(t)
     except Exception: return t
 
+def gap_fallback(pace_s, dist_mi, gain_ft, loss_ft):
+    """Velocity-proportional Minetti-inspired fallback GAP when COROS adjustedPace is absent."""
+    if not pace_s or dist_mi < 0.20: return pace_s
+    up_pct = (gain_ft / dist_mi) / 52.8
+    dn_pct = (loss_ft / dist_mi) / 52.8
+    # +1% grade ~ +3.3% slower; -1% grade ~ -1.8% faster
+    factor = max(0.75, min(1.35, 1.0 - 0.033 * up_pct + 0.018 * dn_pct))
+    return round(pace_s * factor)
+
 def laps_for(lid):
     f = p('laps', lid + '.json')
-    if not os.path.exists(f): return []
-    d = json.loads(json.load(open(f))['content'][0]['text'])
+    if not os.path.exists(f): return [], 0, 0, 0
+    try:
+        d = json.loads(json.load(open(f))['content'][0]['text'])
+    except Exception:
+        return [], 0, 0, 0
     g = {x['type']: x for x in d.get('lapGroups', [])}
     use = g.get(10) or g.get(2)
     out = []
     for l in (use or {}).get('laps', []):
         if not l.get('avgPace') or l['distance'] < 1600: continue
-        out.append([round(l['distance'] / 160934.4, 2), round(l['avgPace'] * 1.609344), l['avgHr'], l['maxHr'], l['avgCadence'],
-                    round(l['elevGain'] * 3.281), round(l.get('totalDescent', 0) * 3.281)])
+        mi = round(l['distance'] / 160934.4, 2)
+        ps = round(l['avgPace'] * 1.609344)
+        up = round(l.get('elevGain', 0) * 3.281)
+        dn = round(l.get('totalDescent', 0) * 3.281)
+        # Prefer COROS native second-by-second adjustedPace when sane (within +-35% of raw pace)
+        ap = l.get('adjustedPace')
+        if ap and ap > 0:
+            gp_cand = round(ap * 1.609344)
+            gp = gp_cand if 0.65 * ps <= gp_cand <= 1.35 * ps else gap_fallback(ps, mi, up, dn)
+        else:
+            gp = gap_fallback(ps, mi, up, dn)
+        out.append([mi, ps, l.get('avgHr', 0), l.get('maxHr', 0), l.get('avgCadence', 0), up, dn, gp])
     tot = g.get(-1, {}).get('laps', [{}])[0]
-    return out, round(tot.get('elevGain', 0) * 3.281), round(tot.get('totalDescent', 0) * 3.281)
+    tot_ap = tot.get('adjustedPace')
+    run_gap = round(tot_ap * 1.609344) if tot_ap and tot_ap > 0 else 0
+    return out, round(tot.get('elevGain', 0) * 3.281), round(tot.get('totalDescent', 0) * 3.281), run_gap
 
-def build():
-    runs = []
-    for r in json.load(open(p('all_records.json'))):
-        if r['st'] != 100 or r['date'] < '2026-07-20': continue
-        res = laps_for(r['labelId'])
-        splits, gain, loss = res if res else ([], 0, 0)
-        mi = r['km'] / 1.609344
-        h, m_, s = ([0] + [int(x) for x in r['dur'].split(':')])[-3:]
-        secs = h * 3600 + m_ * 60 + s
-        runs.append(dict(id=r['labelId'], date=r['date'], name=r['name'], mi=round(mi, 2), secs=secs, pace=round(secs / mi) if mi else 0,
-                         hr=r['hr'], gain=gain, loss=loss, splits=splits))
-    load = []
-    for m in re.finditer(r'(\d{4}-\d\d-\d\d)\nComment: (.+)\nShort-Term Load: (\d+)\nLong-Term Load: (\d+)\nLoad Ratio: ([\d.]+)', txt('load.txt')):
-        load.append([m[1], int(m[3]), int(m[4]), float(m[5]), m[2]])
-    have = {x[0] for x in load}
+def merge_load():
+    hist_p = p('load_history.json')
+    by_d = {x[0]: x for x in json.load(open(hist_p))} if os.path.exists(hist_p) else {}
     for item in LOAD_HIST.split('|'):
         mo, d_, st, lt = item.split()
         ds = dt.datetime.strptime(f'2026 {mo} {d_}', '%Y %b %d').date().isoformat()
-        if ds not in have: load.append([ds, int(st), int(lt), round(int(st) / int(lt), 2), ''])
+        by_d.setdefault(ds, [ds, int(st), int(lt), round(int(st) / int(lt), 2), ''])
+    for m in re.finditer(r'(\d{4}-\d\d-\d\d)\nComment: (.+)\nShort-Term Load: (\d+)\nLong-Term Load: (\d+)\nLoad Ratio: ([\d.]+)', txt('load.txt')):
+        by_d[m[1]] = [m[1], int(m[3]), int(m[4]), float(m[5]), m[2]]
+    out = [by_d[k] for k in sorted(by_d)]
+    json.dump(out, open(hist_p, 'w'), indent=1)
+    return out
+
+def merge_sleep():
+    hist_p = p('sleep_history.json')
+    by_d = {x['date']: x for x in json.load(open(hist_p))} if os.path.exists(hist_p) else {}
+    for blk in re.split(r'\n(?=\d{4}-\d\d-\d\d\n)', txt('sleep.txt')):
+        m = re.match(r'(\d{4}-\d\d-\d\d)\n', blk)
+        if not m: continue
+        d = m[1]
+        sc = re.search(r'Sleep Score: (\d+)', blk)
+        hm = re.search(r'Main Sleep \(asleep\): (\d+)h (\d+)min', blk)
+        dp = re.search(r'Deep Sleep Ratio: (\d+)%', blk)
+        rm = re.search(r'REM Ratio: (\d+)%', blk)
+        mins = (int(hm[1]) * 60 + int(hm[2])) if hm else 0
+        rec = by_d.setdefault(d, dict(date=d, score=0, mins=0, deep=0, rem=0, hrAvg=0, hrMin=0))
+        if sc: rec['score'] = int(sc[1])
+        if mins: rec['mins'] = mins
+        if dp: rec['deep'] = int(dp[1])
+        if rm: rec['rem'] = int(rm[1])
+    parts = re.split(r'--- (\d{8}) ---', txt('health.txt'))
+    for i in range(1, len(parts) - 1, 2):
+        ds = parts[i]
+        d = f"{ds[:4]}-{ds[4:6]}-{ds[6:8]}"
+        shr = re.search(r'Sleep HR: Avg (\d+) bpm \| Min (\d+) bpm', parts[i + 1])
+        if shr:
+            rec = by_d.setdefault(d, dict(date=d, score=0, mins=0, deep=0, rem=0, hrAvg=0, hrMin=0))
+            rec['hrAvg'] = int(shr[1])
+            rec['hrMin'] = int(shr[2])
+    out = [by_d[k] for k in sorted(by_d)]
+    json.dump(out, open(hist_p, 'w'), indent=1)
+    return out
+
+def build():
+    runs = []
+    bikes = []
+    for r in json.load(open(p('all_records.json'))):
+        if r['date'] < '2026-07-20': continue
+        h, m_, s = ([0] + [int(x) for x in (r['dur'] or '0:0').split(':')])[-3:]
+        secs = h * 3600 + m_ * 60 + s
+        if r['st'] in BIKE_TYPES:
+            bikes.append(dict(date=r['date'], mins=round(secs / 60), hr=r['hr'], name=r['name'] or 'Bike'))
+            continue
+        if r['st'] not in RUN_TYPES: continue
+        splits, gain, loss, run_gap = laps_for(r['labelId'])
+        mi = r['km'] / 1.609344
+        pace = round(secs / mi) if mi else 0
+        if run_gap and 0.65 * pace <= run_gap <= 1.35 * pace:
+            gp = run_gap
+        elif splits:
+            tot_d = sum(x[0] for x in splits)
+            gp = round(sum(x[7] * x[0] for x in splits) / tot_d) if tot_d else pace
+        else:
+            gp = gap_fallback(pace, mi, gain, loss) if mi else 0
+        runs.append(dict(id=r['labelId'], date=r['date'], name=r['name'], mi=round(mi, 2), secs=secs,
+                         pace=pace, gap=gp, hr=r['hr'], gain=gain, loss=loss, splits=splits))
+    load = merge_load()
+    sleep = merge_sleep()
     rhr = [[m[1], int(m[2])] for m in re.finditer(r'(\d{4}-\d\d-\d\d): (\d+) bpm', txt('rhr.txt'))]
     hrv = [[m[1], int(m[2]), m[3].strip(), int(m[4]), int(m[5]), int(m[6])] for m in re.finditer(
         r'(\d{4}-\d\d-\d\d):\n\s+HRV Avg: (\d+) ms — ([^\n]+)\n\s+Normal Range: (\d+) - (\d+) ms\n\s+Baseline: (\d+)', txt('hrv.txt'))]
-    fit = txt('fitness.txt') if os.path.exists(p('fitness.txt')) else ''
-    rec = txt('recovery.txt') if os.path.exists(p('recovery.txt')) else ''
+    fit = txt('fitness.txt')
+    rec = txt('recovery.txt')
     g = lambda pat, t: (re.search(pat, t) or [None, None])[1]
-    fitness = dict(vo2=g(r'VO2max: (\d+)', fit), level=g(r'Running Level: (\d+)', fit), thr=g(r'Threshold Pace: ([\d:]+)', fit),
-                   k5=g(r'5 km Prediction: ([\d:]+)', fit), k10=g(r'10 km Prediction: ([\d:]+)', fit), half=g(r'Half Marathon Prediction: ([\d:]+)', fit),
-                   mar=g(r'\nMarathon Prediction: ([\d:]+)', fit), recovery=g(r'Recovery: (\d+)%', rec), recLevel=g(r'Level: (.+)', rec))
+    fitness = dict(
+        vo2=g(r'VO2max: (\d+)', fit), level=g(r'Running Level: (\d+)', fit), thr=g(r'Threshold Pace: ([\d:]+)', fit),
+        k5=g(r'5 km Prediction: ([\d:]+)', fit), k10=g(r'10 km Prediction: ([\d:]+)', fit),
+        half=g(r'Half Marathon Prediction: ([\d:]+)', fit), mar=g(r'\nMarathon Prediction: ([\d:]+)', fit),
+        recovery=g(r'Recovery: (\d+)%', rec), recLevel=g(r'Level: (.+)', rec)
+    )
     weeks = [dict(n=n, name=nm, phase=ph, start=st, focus=fo, note=NOTES.get(n, ''),
                   days=[dict(date=d, kind=k, title=t, mi=mi, detail=de) for d, k, t, mi, de in days]) for n, nm, ph, st, fo, days in W]
-    data = dict(asof=TODAY.isoformat(), weeks=weeks, runs=sorted(runs, key=lambda r: r['date']), load=sorted(load), rhr=sorted(rhr), hrv=sorted(hrv), fitness=fitness)
+    data = dict(asof=TODAY.isoformat(), weeks=weeks, runs=sorted(runs, key=lambda r: r['date']),
+                bikes=sorted(bikes, key=lambda b: b['date']), load=load,
+                rhr=sorted(rhr), hrv=sorted(hrv), sleep=sleep, fitness=fitness)
     tpl = open(p('dashboard.template.html')).read()
     out = tpl.replace('/*__DATA__*/null', json.dumps(data, separators=(',', ':')))
-    imgs = {'fairoaks': 'fair-oaks-bridge-bluffs-3', 'folsom': 'folsom-dam-release', 'skyline': 'sacramento-skyline-cropped',
-            'watch': 'wikipedia-longines-prof-stopwatch-1950', 'tower': 'tower-bridge-sacramento'}
-    WD = os.path.join(os.path.dirname(HERE), 'assets', 'worlds')
-    for w in ['ridge', 'stadium', 'mountain']:
-        for suf, key in [('-band-1440', '_band'), ('-828', '')]:
-            fp = os.path.join(WD, w + suf + '.webp')
-            if os.path.exists(fp):
-                b = open(fp, 'rb').read()
-                out = out.replace('__WORLD_' + w + key + '__', 'data:image/webp;base64,' + base64.b64encode(b).decode())
-    if os.path.exists(p('sprite.svg')):
-        out = out.replace('__SPRITE__', open(p('sprite.svg')).read())
-    for k, fn in imgs.items():
-        fp = os.path.join(os.path.dirname(HERE), 'assets', 'web', fn + '.jpg')
-        if os.path.exists(fp):
-            b = open(fp, 'rb').read()
-            out = out.replace('__IMG_' + k + '__', 'data:image/jpeg;base64,' + base64.b64encode(b).decode())
     out_path = os.path.join(os.path.dirname(HERE), 'ventura-dashboard.html')
     idx_path = os.path.join(os.path.dirname(HERE), 'index.html')
     open(out_path, 'w').write(out)
     open(idx_path, 'w').write(out)
-    print('built', len(runs), 'runs,', len(load), 'load days,', len(rhr), 'rhr,', len(hrv), 'hrv, asof', TODAY, '->', out_path)
+    print('built', len(runs), 'runs,', len(bikes), 'bikes,', len(load), 'load days,', len(rhr), 'rhr,', len(hrv), 'hrv,', len(sleep), 'sleep nights, asof', TODAY)
 
 if __name__ == '__main__':
     if '--fetch' in sys.argv: fetch()
