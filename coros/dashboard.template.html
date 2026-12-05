@@ -24,7 +24,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-.nw{white-space:nowrap}
+.nw{display:inline!important;white-space:nowrap}
 html{background:var(--ground);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--font);font-size:var(--step-body);line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:clip}
 body.has-world{background:transparent}
@@ -212,7 +212,7 @@ button.d-row:hover{background:rgba(255,255,255,.06)}
 .d-date{font-size:.9375rem;font-weight:600;line-height:1.2}
 .d-date span{display:block;font-weight:500;color:var(--ink-quiet);font-size:.875rem}
 .d-t b{display:block;font-size:1rem;font-weight:600;line-height:1.3}
-.d-t span{display:block;color:var(--ink-soft);font-size:.875rem;line-height:1.4}
+.d-t>span{display:block;color:var(--ink-soft);font-size:.875rem;line-height:1.4}
 .d-s{text-align:right;font-size:.875rem;white-space:nowrap;line-height:1.3}
 .d-s b{display:block;font-family:var(--rounded);font-size:.8125rem;letter-spacing:.05em}
 .s-Done b,.s-Moved b,.s-Extra b{color:var(--teal)} .s-Missed b{color:var(--red)} .s-Today b{color:var(--cue-yellow)} .s-Planned b,.s-Rest b,.s-Bike b{color:var(--ink-quiet)}
@@ -611,7 +611,7 @@ let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(bui
 function svgBox(p,h){const d=document.createElement('div');d.className='chart';d.setAttribute('data-ui','');p.appendChild(d);const W=Math.max(280,Math.round(d.clientWidth-24));const H=W<480?Math.round(h*.82):h;const s=el('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:'img'},d);s.W=W;s.H=H;s.sm=W<480;return s}
 function tbl(p,html){const t=document.createElement('div');t.className='tbl';t.setAttribute('data-ui','');t.innerHTML=html;p.appendChild(t)}
 const grid=(s,L,R,y,lab,c)=>{el('line',{x1:L,x2:R,y1:y,y2:y,stroke:'rgba(255,255,255,.08)'},s);tx(s,L-6,y+4,lab,{'text-anchor':'end',fill:c||'rgba(245,245,243,.62)'})};
-const months=(s,x,B)=>[['2026-08-01','Aug'],['2026-09-01','Sep'],['2026-10-01','Oct'],['2026-11-01','Nov'],['2026-12-01','Dec'],['2027-01-01','Jan'],['2027-02-01','Feb']].forEach(([d,l])=>{const X=x(d);if(X>30&&X<s.W-10)tx(s,X,B+18,l,{'text-anchor':'middle'})});
+const months=(s,x,B)=>{let last=-99;[['2026-08-01','Aug'],['2026-09-01','Sep'],['2026-10-01','Oct'],['2026-11-01','Nov'],['2026-12-01','Dec'],['2027-01-01','Jan'],['2027-02-01','Feb']].forEach(([d,l])=>{if(d>ASOF)return;const X=x(d);if(X>30&&X<s.W-10&&X-last>28){last=X;tx(s,X,B+18,l,{'text-anchor':'middle'})}})};
 /* labels that never overlap: try above, then below, else skip */
 function labels(s,items){const boxes=[];items.sort((a,b)=>a.x-b.x).forEach(it=>{const w=it.t.length*6.6+4,h=14;
   for(const dy of [-(it.r||6)-6,(it.r||6)+16]){const bx={x:it.x-w/2,y:it.y+dy-11,w,h};if(bx.x<2||bx.x+w>s.W-2)continue;
@@ -625,7 +625,7 @@ function easyChart(p){
   el('polyline',{points:wk.map((x,i)=>`${L+i*X},${yh(x.hr)}`).join(' '),fill:'none',stroke:'#e05555','stroke-width':2,'stroke-dasharray':'5 4'},s);
   el('polyline',{points:wk.map((x,i)=>`${L+i*X},${yp(x.p)}`).join(' '),fill:'none',stroke:'#4ebfa5','stroke-width':3,'stroke-linejoin':'round'},s);
   const step=s.sm?Math.max(1,Math.ceil(wk.length/5)):Math.max(1,Math.ceil(wk.length/8));
-  wk.forEach((x,i)=>{tip(el('circle',{cx:L+i*X,cy:yp(x.p),r:4.5,fill:'#4ebfa5'},s),`${fD(x.k)}: ${fP(x.p)} at ${Math.round(x.hr)} bpm`);if(i%step===0||i===wk.length-1)tx(s,L+i*X,B+18,fD(x.k),{'text-anchor':'middle'})})}
+  let lastX=-99;wk.forEach((x,i)=>{const cx=L+i*X;tip(el('circle',{cx,cy:yp(x.p),r:4.5,fill:'#4ebfa5'},s),`${fD(x.k)}: ${fP(x.p)} at ${Math.round(x.hr)} bpm`);if((i%step===0||i===wk.length-1)&&cx-lastX>44){lastX=cx;tx(s,cx,B+18,fD(x.k),{'text-anchor':'middle'})}})}
 function thrChart(p){const ss=runs.filter(r=>/Threshold|Sub-T|Interval|Fitness|1 mi|1 km/i.test(r.name||'')).map(r=>{const reps=r.s.filter(x=>x.p<=412&&x.d>=.4&&x.d<1.4);return {r,reps,p:wavg(reps,x=>x.p,x=>x.d),hr:wavg(reps,x=>x.hr,x=>x.d)}}).filter(x=>x.reps.length>=2);
   const s=svgBox(p,260),L=44,R=s.W-14,T=24,B=s.H-28,t0=day('2026-07-30'),t1=day(ASOF),x=d=>L+12+(day(d)-t0)/Math.max(1,t1-t0)*(R-L-24),lo=355,hi=420,y=v=>T+(v-lo)/(hi-lo)*(B-T);
   [360,375,390,405,420].forEach(v=>grid(s,L,R,y(v),fP(v)));el('line',{x1:L,x2:R,y1:y(370),y2:y(370),stroke:'#ddb456','stroke-dasharray':'4 4'},s);
