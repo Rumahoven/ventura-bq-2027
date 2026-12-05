@@ -24,6 +24,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
+.nw{white-space:nowrap}
 html{background:var(--ground);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--font);font-size:var(--step-body);line-height:1.5;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:clip}
 body.has-world{background:transparent}
@@ -286,9 +287,8 @@ footer{padding-block:12px 40px;color:var(--ink-quiet);font-size:.8125rem}
   .splits{padding:4px 0 12px}
   .hide-sm{display:none}
   .chart{padding:8px}
-  .seg-ctl{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}
-  .seg-ctl::-webkit-scrollbar{display:none}
-  .seg-ctl button{flex:none}
+  .seg-ctl{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:visible;margin-inline:0;padding-inline:0}
+  .seg-ctl button{width:100%;padding:0 10px;font-size:.875rem}
   .targets{gap:14px 12px}
   .target__value .num{font-size:1.625rem}
   th,td{padding:9px 8px}
@@ -417,6 +417,7 @@ const fT=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),
 const fD=s=>day(s).toLocaleDateString('en-US',{month:'short',day:'numeric'});
 const fW=s=>day(s).toLocaleDateString('en-US',{weekday:'short'});
 const r1=n=>(Math.round(n*10)/10).toFixed(1);
+const nw=s=>String(s||'').replace(/(\d+:\d\d(?:[–→]\d+:\d\d)?)/g,'<span class="nw">$1</span>');
 const ic=id=>`<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const ASOF=new Date().toLocaleDateString('en-CA'),SYNC=D.asof,RACE='2027-02-21',START='2026-07-27';
@@ -490,7 +491,7 @@ let lastY=0;addEventListener('scroll',()=>{const h=document.documentElement,y=h.
 let openW=store.get('ventura.open');openW=openW===null?curIdx:+openW;
 function dayRow(r,j){const p=r.plan,has=r.runs.length,mi=r.runs.reduce((t,x)=>t+x.mi,0),secs=r.runs.reduce((t,x)=>t+x.secs,0),hr=wavg(r.runs.filter(x=>x.hr),x=>x.hr,x=>x.secs);
   const title=p?p.title:(r.runs[0].name||'Run'),sub=p?(p.detail||''):'Not on the plan',st=(r.status==='Moved'?`RAN ${fW(r.moved)}`:r.status).toUpperCase(),tag=has?'button':'div';
-  return `<div class="d${r.date===ASOF?' today':''}"><${tag} class="d-row" ${has?`type="button" data-j="${j}" aria-expanded="false"`:''}><span class="d-date">${fW(r.date)}<span>${fD(r.date)}</span></span><span class="d-t"><b>${title}</b>${sub?`<span>${sub}</span>`:''}</span><span class="d-s s-${r.status}"><b>${st}</b>${has?`<span class="num">${r1(mi)} mi · ${fP(secs/mi)} · ${Math.round(hr)}</span>`:p&&p.mi&&RUNK.has(p.kind)?`<span class="num">${p.mi} mi</span>`:''}</span></${tag}>${has?'<div class="splits" hidden></div>':''}</div>`}
+  return `<div class="d${r.date===ASOF?' today':''}"><${tag} class="d-row" ${has?`type="button" data-j="${j}" aria-expanded="false"`:''}><span class="d-date">${fW(r.date)}<span>${fD(r.date)}</span></span><span class="d-t"><b>${nw(title)}</b>${sub?`<span>${nw(sub)}</span>`:''}</span><span class="d-s s-${r.status}"><b>${st}</b>${has?`<span class="num">${r1(mi)} mi · ${fP(secs/mi)} · ${Math.round(hr)}</span>`:p&&p.mi&&RUNK.has(p.kind)?`<span class="num">${p.mi} mi</span>`:''}</span></${tag}>${has?'<div class="splits" hidden></div>':''}</div>`}
 function splits(box,row){box.innerHTML=row.runs.map(r=>{const b=mpBlocks(r),dc=decoup(r),fast=r.s.filter(x=>x.p<375&&x.d>=.4);
   const c=[`<span class="chip num">${fT(r.secs)} · ${fP(r.pace)}/mi</span>`];if(r.gain)c.push(`<span class="chip num">+${r.gain} / −${r.loss} ft</span>`);
   b.forEach(x=>c.push(`<span class="chip num ${x.hr>=168?'r':x.hr>=165?'y':'g'}">${r1(x.mi)} at race pace · ${fP(x.p)} · ${Math.round(x.hr)} bpm</span>`));
@@ -571,9 +572,20 @@ function ledger(){const max=68;
   $('#ledger').querySelectorAll('.wk').forEach(wk=>{wireDays(wk);wk.querySelector('.wk-row').onclick=()=>toggleWeek(+wk.dataset.i)});
 }
 function daysHTML(i){return weekRows(weeks[i]).map((r,j)=>dayRow(r,j)).join('')}
-function caption(i){const w=weeks[i],st=weekStats(w),past=w.end<ASOF,left=Math.max(0,Math.round((day(RACE)-day(ASOF))/864e5));
+function caption(i){const w=weeks[i],st=weekStats(w),past=w.end<ASOF;
   const lines=weekRows(w).map(r=>{const p=r.plan,mi=r.runs.reduce((t,x)=>t+x.mi,0),secs=r.runs.reduce((t,x)=>t+x.secs,0);
-    const t=p?(p.kind==='bike'?(p.detail?(p.detail==='60 min'?'1 hr':p.detail)+' Z1 bike':'Z1 bike'):p.kind==='rest'?'Rest':p.title):'Bonus run';
+    let t='Bonus run';
+    if(p){
+      if(p.kind==='rest')t='Rest';
+      else{
+        t=p.title.replace(/\s*medium-long/i,' easy').replace(/^(\d+(?:\.\d+)? mi)\s*·\s*/,'$1, ');
+        if(/\+\s*Z1 bike/i.test(t)){
+          const m=(p.detail||'').match(/(\d+(?:–\d+)?)\s*min\s*(?:easy\s*)?Z1/i);
+          const dur=m?(m[1]==='60'?'1 hr':m[1]+' min'):'1 hr';
+          t=t.replace(/\+\s*Z1 bike/i,`+ ${dur} Z1 bike`);
+        }
+      }
+    }
     return `${({Tue:'Tues',Thu:'Thurs'})[fW(r.date)]||fW(r.date)}: ${t}${r.runs.length?` ✅ ${r1(mi)} mi @ ${fP(secs/mi)}`:''}`});
   return [`Ventura BQ build · Week ${w.n} of ${weeks.length}`,past?`${r1(st.actual)} mi run`:`${Math.round(st.planned)} mi planned`,...lines].join('\n')}
 function copyCaption(i){const t=caption(i);try{navigator.clipboard.writeText(t).then(()=>toast('Week copied for TikTok'),()=>fallbackCopy(t))}catch(e){fallbackCopy(t)}}
@@ -604,12 +616,16 @@ const months=(s,x,B)=>[['2026-08-01','Aug'],['2026-09-01','Sep'],['2026-10-01','
 function labels(s,items){const boxes=[];items.sort((a,b)=>a.x-b.x).forEach(it=>{const w=it.t.length*6.6+4,h=14;
   for(const dy of [-(it.r||6)-6,(it.r||6)+16]){const bx={x:it.x-w/2,y:it.y+dy-11,w,h};if(bx.x<2||bx.x+w>s.W-2)continue;
     if(!boxes.some(b=>bx.x<b.x+b.w&&bx.x+bx.w>b.x&&bx.y<b.y+b.h&&bx.y+bx.h>b.y)){boxes.push(bx);tx(s,it.x,it.y+dy,it.t,{'text-anchor':'middle',class:'ink'});break}}})}
-function easyChart(p){const wk=weeks.filter(w=>w.start<=ASOF).map(w=>{const e=runs.filter(r=>r.date>=w.start&&r.date<=w.end&&easyRun(r));return {w,n:e.length,p:wavg(e,r=>r.pace,r=>r.mi),hr:wavg(e,r=>r.hr,r=>r.mi)}}).filter(x=>x.n);
-  const s=svgBox(p,280),L=44,R=s.W-30,T=16,B=s.H-28,X=(R-L)/Math.max(1,wk.length-1),ps=wk.map(x=>x.p),lo=Math.floor((Math.min(...ps)-10)/15)*15,hi=Math.ceil((Math.max(...ps)+10)/15)*15,yp=v=>T+(v-lo)/(hi-lo)*(B-T),yh=v=>B-(v-125)/(155-125)*(B-T);
+function easyChart(p){
+  const byWk={};runs.filter(easyRun).forEach(r=>{const d=day(r.date),m=new Date(d);m.setDate(d.getDate()-((d.getDay()+6)%7));const k=iso(m);(byWk[k]=byWk[k]||[]).push(r)});
+  const wk=Object.keys(byWk).sort().map(k=>{const e=byWk[k];return {k,n:e.length,p:wavg(e,r=>r.pace,r=>r.mi),hr:wavg(e,r=>r.hr,r=>r.mi)}});
+  if(!wk.length)return;
+  const s=svgBox(p,280),L=44,R=s.W-30,T=16,B=s.H-28,X=(R-L)/Math.max(1,wk.length-1),ps=wk.map(x=>x.p),lo=Math.floor((Math.min(...ps)-10)/15)*15,hi=Math.ceil((Math.max(...ps)+10)/15)*15,yp=v=>T+(v-lo)/Math.max(1,hi-lo)*(B-T),yh=v=>B-(v-125)/(155-125)*(B-T);
   for(let v=lo;v<=hi;v+=15)grid(s,L,R,yp(v),fP(v));[130,140,150].forEach(v=>tx(s,R+6,yh(v)+4,v,{fill:'#f08a8a'}));
   el('polyline',{points:wk.map((x,i)=>`${L+i*X},${yh(x.hr)}`).join(' '),fill:'none',stroke:'#e05555','stroke-width':2,'stroke-dasharray':'5 4'},s);
   el('polyline',{points:wk.map((x,i)=>`${L+i*X},${yp(x.p)}`).join(' '),fill:'none',stroke:'#4ebfa5','stroke-width':3,'stroke-linejoin':'round'},s);
-  wk.forEach((x,i)=>{tip(el('circle',{cx:L+i*X,cy:yp(x.p),r:4.5,fill:'#4ebfa5'},s),`W${x.w.n}: ${fP(x.p)} at ${Math.round(x.hr)} bpm`);if(!s.sm||i%2===0||i===wk.length-1)tx(s,L+i*X,B+18,'W'+x.w.n,{'text-anchor':'middle'})})}
+  const step=s.sm?Math.max(1,Math.ceil(wk.length/5)):Math.max(1,Math.ceil(wk.length/8));
+  wk.forEach((x,i)=>{tip(el('circle',{cx:L+i*X,cy:yp(x.p),r:4.5,fill:'#4ebfa5'},s),`${fD(x.k)}: ${fP(x.p)} at ${Math.round(x.hr)} bpm`);if(i%step===0||i===wk.length-1)tx(s,L+i*X,B+18,fD(x.k),{'text-anchor':'middle'})})}
 function thrChart(p){const ss=runs.filter(r=>/Threshold|Sub-T|Interval|Fitness|1 mi|1 km/i.test(r.name||'')).map(r=>{const reps=r.s.filter(x=>x.p<=412&&x.d>=.4&&x.d<1.4);return {r,reps,p:wavg(reps,x=>x.p,x=>x.d),hr:wavg(reps,x=>x.hr,x=>x.d)}}).filter(x=>x.reps.length>=2);
   const s=svgBox(p,260),L=44,R=s.W-14,T=24,B=s.H-28,t0=day('2026-07-30'),t1=day(ASOF),x=d=>L+12+(day(d)-t0)/Math.max(1,t1-t0)*(R-L-24),lo=355,hi=420,y=v=>T+(v-lo)/(hi-lo)*(B-T);
   [360,375,390,405,420].forEach(v=>grid(s,L,R,y(v),fP(v)));el('line',{x1:L,x2:R,y1:y(370),y2:y(370),stroke:'#ddb456','stroke-dasharray':'4 4'},s);
@@ -622,7 +638,7 @@ function mpChart(p){const pts=[];runs.forEach(r=>mpBlocks(r).forEach(b=>pts.push
   const rr=o=>(s.sm?4:5)+Math.sqrt(o.mi)*(s.sm?2:2.8);
   pts.forEach(o=>{const c=o.hr>=168?'#e05555':o.hr>=165?'#ffd768':'#4ebfa5';tip(el('circle',{cx:x(o.date),cy:y(Math.min(178,o.hr)),r:rr(o),fill:c,'fill-opacity':.85},s),`${fD(o.date)}: ${r1(o.mi)} mi at ${fP(o.p)}, ${Math.round(o.hr)} bpm`)});
   labels(s,pts.map(o=>({x:x(o.date),y:y(Math.min(178,o.hr)),r:rr(o),t:fP(o.p)})))}
-function recChart(p){const r=D.rhr.filter(q=>q[0]>='2026-07-20'),h=D.hrv.filter(q=>q[0]>='2026-07-20');if(!r.length)return;const s=svgBox(p,260),L=40,R=s.W-32,T=14,B=s.H-28,t0=day(r[0][0]),t1=day(ASOF),x=dd=>L+(day(dd)-t0)/(t1-t0)*(R-L),yr=v=>B-(v-38)/(52-38)*(B-T),yv=v=>B-(v-40)/(110-40)*(B-T);
+function recChart(p){const r=D.rhr.filter(q=>q[0]>='2026-07-20'),h=D.hrv.filter(q=>q[0]>='2026-07-20');if(!r.length)return;const s=svgBox(p,260),L=40,R=s.W-32,T=14,B=s.H-28,t0=Math.min(day(r[0][0]),h.length?day(h[0][0]):Infinity),t1=day(ASOF),x=dd=>Math.max(L,Math.min(R,L+(day(dd)-t0)/Math.max(1,t1-t0)*(R-L))),yr=v=>B-(v-38)/(52-38)*(B-T),yv=v=>B-(v-40)/(110-40)*(B-T);
   [40,44,48,52].forEach(v=>grid(s,L,R,yr(v),v,'#f08a8a'));[50,70,90,110].forEach(v=>tx(s,R+6,yv(v)+4,v,{fill:'#7fa9e6'}));
   if(h.length){el('polygon',{points:h.map(q=>`${x(q[0])},${yv(q[4])}`).concat(h.slice().reverse().map(q=>`${x(q[0])},${yv(q[3])}`)).join(' '),fill:'rgba(59,125,212,.18)'},s);el('polyline',{points:h.map(q=>`${x(q[0])},${yv(q[1])}`).join(' '),fill:'none',stroke:'rgba(59,125,212,.35)','stroke-width':1.2},s);
     el('polyline',{points:h.map((q,i)=>`${x(q[0])},${yv(avg(h.slice(Math.max(0,i-6),i+1),z=>z[1]))}`).join(' '),fill:'none',stroke:'#5b93de','stroke-width':2.6,'stroke-linejoin':'round'},s)}
