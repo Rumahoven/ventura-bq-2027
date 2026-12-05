@@ -103,8 +103,8 @@ C += [
     ml(10, 10.5, "PM: 15 min low-DOMS glute/core."),
     easy(11, 5, strides=True),
     course(12, "16 mi progression",
-           "Carlsbad South Coast. 12 mi easy (HR 128–144), then 4 mi progressive: 7:05, 6:58, 6:52, 6:45. Practice 80 g/h fueling.",
-           [run(12, **LONG), run(1, **pace('7:02', '7:08')), run(1, **pace('6:55', '7:01')), run(1, **pace('6:49', '6:55')), run(1, **pace('6:42', '6:48'))]),
+           "Carlsbad South Coast. 12 mi easy (HR 128–144), then 4 mi progressive: 6:45, 6:39, 6:34, 6:28 (HR <= 162). Practice 80 g/h fueling.",
+           [run(12, **LONG), run(1, **pace('6:42', '6:48')), run(1, **pace('6:36', '6:42')), run(1, **pace('6:31', '6:37')), run(1, **pace('6:25', '6:31'))]),
 ]
 
 # W3: Dec 21–27 (Threshold, 58 mi) — dayNo 14..20

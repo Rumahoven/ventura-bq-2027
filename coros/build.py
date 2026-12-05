@@ -2,7 +2,7 @@
    python3 build.py --fetch   # pull activities, laps, load, RHR, HRV, sleep, daily health
    python3 build.py           # rebuild from cached data
 """
-import json, re, os, subprocess, sys, datetime as dt
+import json, math, re, os, subprocess, sys, datetime as dt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -109,15 +109,52 @@ def laps_for(lid):
     run_gap = round(tot_ap * 1.609344) if tot_ap and tot_ap > 0 else 0
     return out, round(tot.get('elevGain', 0) * 3.281), round(tot.get('totalDescent', 0) * 3.281), run_gap
 
-def merge_load():
+def merge_load(raw_recs=None):
     hist_p = p('load_history.json')
     by_d = {x[0]: x for x in json.load(open(hist_p))} if os.path.exists(hist_p) else {}
+    # Drop previously bridged rows so fresh COROS data always wins and bridges recompute cleanly
+    by_d = {k: v for k, v in by_d.items() if v[4] != 'Bridged'}
     for item in LOAD_HIST.split('|'):
         mo, d_, st, lt = item.split()
         ds = dt.datetime.strptime(f'2026 {mo} {d_}', '%Y %b %d').date().isoformat()
         by_d.setdefault(ds, [ds, int(st), int(lt), round(int(st) / int(lt), 2), ''])
     for m in re.finditer(r'(\d{4}-\d\d-\d\d)\nComment: (.+)\nShort-Term Load: (\d+)\nLong-Term Load: (\d+)\nLoad Ratio: ([\d.]+)', txt('load.txt')):
         by_d[m[1]] = [m[1], int(m[3]), int(m[4]), float(m[5]), m[2]]
+
+    # Bridge any multi-day gaps (e.g. Sep 16 - Nov 3) from actual COROS activities using calibrated Banister TRIMP EWMA
+    if raw_recs:
+        trimp_d = {}
+        for r in raw_recs:
+            h, m_, s = ([0] + [int(x) for x in (r.get('dur') or '0:0').split(':')])[-3:]
+            mins = (h * 3600 + m_ * 60 + s) / 60.0
+            hr = r.get('hr') or 130
+            hrr = max(0.1, min(1.0, (hr - 44.0) / (186.0 - 44.0)))
+            trimp_d[r['date']] = trimp_d.get(r['date'], 0.0) + mins * hrr * 0.64 * math.exp(1.92 * hrr)
+        keys = sorted(by_d)
+        for i in range(len(keys) - 1):
+            d0 = dt.date.fromisoformat(keys[i])
+            d1 = dt.date.fromisoformat(keys[i + 1])
+            gap_days = (d1 - d0).days
+            if gap_days <= 2: continue
+            stl, ltl = float(by_d[keys[i]][1]), float(by_d[keys[i]][2])
+            sim = []
+            cur = d0 + dt.timedelta(days=1)
+            while cur <= d1:
+                tl = trimp_d.get(cur.isoformat(), 0.0) * 1.22
+                stl = stl + (tl - stl) / 7.0
+                ltl = ltl + (tl - ltl) / 42.0
+                sim.append((cur.isoformat(), stl, ltl))
+                cur += dt.timedelta(days=1)
+            # Smoothly anchor end-of-gap residual to the exact observed COROS endpoint
+            err_s = by_d[keys[i + 1]][1] - sim[-1][1]
+            err_l = by_d[keys[i + 1]][2] - sim[-1][2]
+            n = len(sim)
+            for idx, (ds, s_v, l_v) in enumerate(sim[:-1], start=1):
+                frac = idx / float(n)
+                s_adj = max(1, round(s_v + err_s * frac))
+                l_adj = max(1, round(l_v + err_l * frac))
+                by_d[ds] = [ds, s_adj, l_adj, round(s_adj / l_adj, 2), 'Bridged']
+
     out = [by_d[k] for k in sorted(by_d)]
     json.dump(out, open(hist_p, 'w'), indent=1)
     return out
@@ -155,7 +192,8 @@ def merge_sleep():
 def build():
     runs = []
     bikes = []
-    for r in json.load(open(p('all_records.json'))):
+    raw_recs = json.load(open(p('all_records.json')))
+    for r in raw_recs:
         if r['date'] < '2026-07-20': continue
         h, m_, s = ([0] + [int(x) for x in (r['dur'] or '0:0').split(':')])[-3:]
         secs = h * 3600 + m_ * 60 + s
@@ -175,7 +213,7 @@ def build():
             gp = gap_fallback(pace, mi, gain, loss) if mi else 0
         runs.append(dict(id=r['labelId'], date=r['date'], name=r['name'], mi=round(mi, 2), secs=secs,
                          pace=pace, gap=gp, hr=r['hr'], gain=gain, loss=loss, splits=splits))
-    load = merge_load()
+    load = merge_load(raw_recs)
     sleep = merge_sleep()
     rhr = [[m[1], int(m[2])] for m in re.finditer(r'(\d{4}-\d\d-\d\d): (\d+) bpm', txt('rhr.txt'))]
     hrv = [[m[1], int(m[2]), m[3].strip(), int(m[4]), int(m[5]), int(m[6])] for m in re.finditer(
@@ -195,7 +233,8 @@ def build():
                 bikes=sorted(bikes, key=lambda b: b['date']), load=load,
                 rhr=sorted(rhr), hrv=sorted(hrv), sleep=sleep, fitness=fitness)
     tpl = open(p('dashboard.template.html')).read()
-    out = tpl.replace('/*__DATA__*/null', json.dumps(data, separators=(',', ':')))
+    sprite = open(p('sprite.svg')).read() if os.path.exists(p('sprite.svg')) else ''
+    out = tpl.replace('<!--__SPRITE__-->', sprite).replace('/*__DATA__*/null', json.dumps(data, separators=(',', ':')))
     out_path = os.path.join(os.path.dirname(HERE), 'ventura-dashboard.html')
     idx_path = os.path.join(os.path.dirname(HERE), 'index.html')
     open(out_path, 'w').write(out)

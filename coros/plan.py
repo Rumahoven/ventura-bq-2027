@@ -18,7 +18,7 @@ W = [
   ("2026-12-16", "easy", "5 mi recovery + Z1 bike", 5.0, "Pure recovery, HR <= 136–138. 60 min Z1 Peloton (HR < 130)."),
   ("2026-12-17", "ml", "10.5 mi medium-long", 10.5, "Aerobic, HR <= 140–142. PM: 15 min low-DOMS glute/core."),
   ("2026-12-18", "easy", "5 mi easy + strides", 5.0, "HR <= 138, 6 × 20s strides with 0.55 mi left."),
-  ("2026-12-19", "long", "16 mi · last 4 @ 7:05 → 6:45", 16.0, "Carlsbad South Coast. 12 mi easy, last 4 progressive 7:05 -> 6:45. Practice 80 g/h fueling."),
+  ("2026-12-19", "long", "16 mi · last 4 @ 6:45 → 6:28", 16.0, "Carlsbad South Coast. 12 mi easy, last 4 progressive 6:45 -> 6:28 (HR <= 162). Practice 80 g/h fueling."),
   ("2026-12-20", "rest", "Rest", 0, "Full rest day.")]),
 
  (3, "Threshold", "Build", "2026-12-21", "Push sub-threshold density to 40 min and layer your first 8 mi of controlled marathon pace under 165 bpm.", [
