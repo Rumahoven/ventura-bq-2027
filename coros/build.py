@@ -229,7 +229,56 @@ def build():
     )
     weeks = [dict(n=n, name=nm, phase=ph, start=st, focus=fo, note=NOTES.get(n, ''),
                   days=[dict(date=d, kind=k, title=t, mi=mi, detail=de) for d, k, t, mi, de in days]) for n, nm, ph, st, fo, days in W]
-    data = dict(asof=TODAY.isoformat(), weeks=weeks, runs=sorted(runs, key=lambda r: r['date']),
+
+    # Compute plain-English training block comparisons (Chicago, CIM, and live-accumulating Ventura)
+    def summarize_block(name, s0, s1, outcome, approach, mp_cut, planned_mi=0, planned_lr_mp=0, is_current=False):
+        br = [r for r in runs if s0 <= r['date'] <= s1]
+        end_ref = min(TODAY, dt.date.fromisoformat(s1)) if is_current else dt.date.fromisoformat(s1)
+        start_d = dt.date.fromisoformat(s0)
+        elapsed_wks = max(1.0, ((end_ref - start_d).days + 1) / 7.0) if end_ref >= start_d else 0.0
+        total_wks = max(1, round(((dt.date.fromisoformat(s1) - start_d).days + 1) / 7.0))
+        tot_mi = round(sum(r['mi'] for r in br), 1)
+        tot_secs = sum(r['secs'] for r in br)
+        tot_hrs = round(tot_secs / 3600.0, 1)
+        wk_div = elapsed_wks if (is_current and elapsed_wks > 0) else total_wks
+        avg_wk_mi = round(tot_mi / wk_div, 1) if br else 0.0
+        avg_wk_hrs = round(tot_hrs / wk_div, 1) if br else 0.0
+        easy = [r for r in br if r['mi'] >= 3.0 and 120 <= r['hr'] <= 150 and r['gap'] > 0]
+        easy_mi = sum(r['mi'] for r in easy)
+        avg_easy_gap = round(sum(r['gap'] * r['mi'] for r in easy) / easy_mi) if easy_mi else 0
+        avg_easy_hr = round(sum(r['hr'] * r['mi'] for r in easy) / easy_mi) if easy_mi else 0
+        beats_per_mi = round(avg_easy_hr * (avg_easy_gap / 60.0)) if (avg_easy_hr and avg_easy_gap) else 0
+        longs = [r for r in br if r['mi'] >= 13.0]
+        avg_long_mi = round(sum(r['mi'] for r in longs) / len(longs), 1) if longs else 0.0
+        lr_mp_total = 0.0
+        for r in longs:
+            m_mp = sum(sp[0] for sp in r['splits'] if sp[0] >= 0.4 and sp[7] <= mp_cut)
+            if m_mp >= 1.5:
+                lr_mp_total += m_mp
+        lr_mp_total = round(lr_mp_total, 1)
+        avg_lr_mp = round(lr_mp_total / len(longs), 1) if longs else 0.0
+        return dict(
+            name=name, start=s0, end=s1, weeks=total_wks, runs=len(br),
+            outcome=outcome, approach=approach, isCurrent=is_current,
+            totalMi=tot_mi, plannedMi=planned_mi, avgWkMi=avg_wk_mi,
+            totalHrs=tot_hrs, avgWkHrs=avg_wk_hrs,
+            avgEasyPace=avg_easy_gap, avgEasyHr=avg_easy_hr, beatsPerMi=beats_per_mi,
+            longCount=len(longs), avgLongMi=avg_long_mi,
+            lrMpTotal=lr_mp_total, avgLrMp=avg_lr_mp, plannedLrMp=planned_lr_mp
+        )
+
+    ventura_plan_mi = round(sum(d[3] for _, _, _, _, _, days in W for d in days if d[0] <= '2027-02-20'), 1)
+    blocks = [
+        summarize_block('Chicago', '2026-07-20', '2026-10-10', '3:10:17 finish',
+                        'Steady aerobic base with lighter race-pace volume inside long runs.', 405),
+        summarize_block('CIM', '2026-10-12', '2026-12-06', 'DNS (illness)',
+                        'Short turnaround with 2× more race-pace miles per long run; peaked at 21 mi @ 152 bpm.', 395),
+        summarize_block('Ventura', '2026-12-07', '2027-02-20', 'Goal 2:46–2:47',
+                        'Higher weekly volume (50+ mi/wk), sub-threshold Tuesdays, and 53+ race-pace long-run miles.',
+                        392, planned_mi=ventura_plan_mi, planned_lr_mp=53.0, is_current=True),
+    ]
+
+    data = dict(asof=TODAY.isoformat(), weeks=weeks, blocks=blocks, runs=sorted(runs, key=lambda r: r['date']),
                 bikes=sorted(bikes, key=lambda b: b['date']), load=load,
                 rhr=sorted(rhr), hrv=sorted(hrv), sleep=sleep, fitness=fitness)
     tpl = open(p('dashboard.template.html')).read()

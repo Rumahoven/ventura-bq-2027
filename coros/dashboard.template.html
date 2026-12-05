@@ -193,18 +193,18 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
 /* ── Tab 1: Weekly Summary Card ── */
 .sum-top{
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  gap:16px;
-  flex-wrap:wrap;
-  margin-bottom:18px;
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:end;
+  gap:12px;
+  margin-bottom:16px;
 }
 .sum-kicker{
-  display:inline-flex;
+  display:flex;
   align-items:center;
-  gap:8px;
-  font-size:13px;
+  flex-wrap:wrap;
+  gap:4px 7px;
+  font-size:12.5px;
   font-weight:600;
   color:var(--accent-hi);
   margin-bottom:4px;
@@ -213,26 +213,26 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .sum-kicker .dates{color:var(--muted);font-weight:500}
 .sum-title{
   font-family:var(--disp);
-  font-size:clamp(24px,3.2vw,32px);
+  font-size:clamp(21px,3.2vw,30px);
   font-weight:700;
   letter-spacing:-0.03em;
   line-height:1.1;
 }
-.sum-mi-box{text-align:right}
+.sum-mi-box{text-align:right;white-space:nowrap}
 .sum-mi{
   font-family:var(--disp);
-  font-size:clamp(28px,3.8vw,38px);
+  font-size:clamp(24px,3.8vw,36px);
   font-weight:700;
   letter-spacing:-0.035em;
   line-height:1;
 }
 .sum-mi .of{
-  font-size:0.5em;
+  font-size:0.52em;
   font-weight:500;
   color:var(--muted);
   letter-spacing:-0.01em;
 }
-.sum-mi-sub{font-size:12.5px;color:var(--muted);margin-top:4px}
+.sum-mi-sub{font-size:12px;color:var(--muted);margin-top:4px}
 
 .prog-track{
   height:6px;
@@ -268,15 +268,16 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   transition:border-color .15s ease, background .15s ease;
 }
 .ds-pill.done{background:var(--ok-soft);border-color:rgba(34,197,94,.30)}
-.ds-pill.key{background:var(--accent-soft);border-color:rgba(59,130,246,.36)}
+.ds-pill.today{background:var(--accent-soft);border-color:rgba(59,130,246,.55);box-shadow:0 0 0 1px rgba(59,130,246,.28)}
 .ds-pill.rest{opacity:.52}
 .ds-dow{font-size:12px;font-weight:600;color:var(--muted)}
 .ds-pill.done .ds-dow{color:var(--ok)}
-.ds-pill.key .ds-dow{color:var(--accent-hi)}
+.ds-pill.today .ds-dow{color:var(--accent-hi)}
 .ds-mi{font-size:13.5px;font-weight:700;color:var(--ink)}
 .ds-dot{width:5px;height:5px;border-radius:50%;background:var(--dim);margin-top:1px}
 .ds-pill.done .ds-dot{background:var(--ok)}
 .ds-pill.key .ds-dot{background:var(--accent-hi)}
+.ds-pill.today .ds-dot{background:var(--accent-hi)}
 
 .metric-grid{
   display:grid;
@@ -591,6 +592,55 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .sl-k{font-size:11.5px;color:var(--muted)}
 .sl-v{font-family:var(--disp);font-size:17px;font-weight:700;margin-top:2px}
 
+/* ── Block Comparison (Chicago vs CIM vs Ventura) ── */
+.blk-cards{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+  margin:14px 0 16px;
+}
+.blk-card{
+  background:var(--card-2);
+  border:1px solid var(--border);
+  border-radius:var(--r-md);
+  padding:14px 15px;
+}
+.blk-card.is-cur{border-color:rgba(59,130,246,.38);background:rgba(59,130,246,.06)}
+.blk-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.blk-nm{font-family:var(--disp);font-size:15.5px;font-weight:700}
+.blk-dt{font-size:12px;color:var(--dim);margin-bottom:6px}
+.blk-ap{font-size:13px;color:var(--muted);line-height:1.4}
+
+.cmp-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.cmp-tbl th{
+  text-align:right;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  padding:8px 8px;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+.cmp-tbl th:first-child{text-align:left;padding-left:2px}
+.cmp-tbl td{
+  text-align:right;
+  padding:9px 8px;
+  border-bottom:1px solid rgba(255,255,255,.045);
+  color:var(--ink);
+  font-weight:600;
+  white-space:nowrap;
+}
+.cmp-tbl td:first-child{
+  text-align:left;
+  padding-left:2px;
+  font-weight:500;
+  color:var(--muted);
+  white-space:normal;
+}
+.cmp-tbl td.cur-col{color:var(--accent-hi)}
+.cmp-tbl td small{display:block;font-size:11px;font-weight:400;color:var(--dim)}
+.cmp-tbl tr:last-child td{border-bottom:0}
+
 /* ── Tab 3: Ventura Course + Goal Slider ── */
 .course-banner{
   position:relative;
@@ -744,6 +794,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .metric-grid{grid-template-columns:repeat(2,1fr);gap:8px}
   .gain-bar{grid-template-columns:1fr;gap:12px}
   .read-grid{grid-template-columns:1fr}
+  .blk-cards{grid-template-columns:1fr}
   .chart-grid{grid-template-columns:1fr}
   .sleep-row{grid-template-columns:repeat(2,1fr)}
   .phase-grid{grid-template-columns:repeat(2,1fr)}
@@ -945,6 +996,18 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         </div>
       </article>
     </div>
+
+    <article class="card">
+      <div class="chart-top" style="margin-bottom:4px">
+        <div>
+          <h2 class="chart-h">How your builds compare</h2>
+          <p class="chart-plain">Chicago vs. CIM vs. Ventura (accumulates automatically as COROS syncs). Straight numbers, no fluff.</p>
+        </div>
+        <span class="pill pill-now">Live tracker</span>
+      </div>
+      <div class="blk-cards" id="blk-cards"></div>
+      <table class="cmp-tbl num" id="blk-tbl"></table>
+    </article>
   </section>
 
   <!-- ══════════ TAB 3: VENTURA RACE PLAN ══════════ -->
@@ -1127,37 +1190,50 @@ function matchWeek(wk) {
   return {matched, planMi, doneMi, qualMi, keyDays, start, end};
 }
 
-// ── Top Bar ──
+// ── Top Bar & Live Local Calendar Date ──
+const localIso = (() => {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+})();
+// Use the user's real local calendar day (fallback to D.asof if clock is far off)
+const TODAY_ISO = localIso >= D.asof ? localIso : D.asof;
+
 $('#sync-txt').textContent = `Synced ${fmtMD(D.asof)}`;
-const dLeft = Math.max(0, daysBetween(D.asof, RACE_DATE));
+const dLeft = Math.max(0, daysBetween(TODAY_ISO, RACE_DATE));
 $('#top-cd').textContent = `${dLeft}d · Feb 21`;
 
 const allWeeks = (D.weeks || []).map(w => ({w, m: matchWeek(w)}));
-let curIdx = allWeeks.findIndex(x => D.asof >= x.m.start && D.asof <= x.m.end);
-if (curIdx === -1) curIdx = D.asof < allWeeks[0].m.start ? 0 : allWeeks.length - 1;
+let curIdx = allWeeks.findIndex(x => TODAY_ISO >= x.m.start && TODAY_ISO <= x.m.end);
+if (curIdx === -1) curIdx = TODAY_ISO < allWeeks[0].m.start ? 0 : allWeeks.length - 1;
 const curWk = allWeeks[curIdx];
 
 // ── Render Tab 1: Weekly Summary ──
 function renderSummary() {
   const {w, m} = curWk;
-  const isPre = D.asof < m.start;
+  const isPre = TODAY_ISO < m.start;
   $('#sum-phase').textContent = isPre ? `Starts ${fmtMD(m.start)} · ${w.phase}` : `Week ${w.n} of ${allWeeks.length} · ${w.phase}`;
-  $('#sum-dates').textContent = `${fmtMD(m.start)} – ${fmtMD(m.end)}`;
+  $('#sum-dates').textContent = `${fmtMD(m.start)} – ${fmtMD(m.end)} · ${dLeft}d out`;
   $('#sum-title').textContent = `Week ${w.n} · ${w.name}`;
   $('#sum-miles').innerHTML = `${m.doneMi.toFixed(1)}<span class="of"> / ${m.planMi.toFixed(0)} mi</span>`;
-  $('#sum-sub').textContent = isPre ? `${dLeft} days to Ventura` : `${Math.round((m.doneMi / Math.max(1, m.planMi)) * 100)}% of weekly target`;
+  $('#sum-sub').textContent = isPre ? 'Opens Mon' : `${Math.round((m.doneMi / Math.max(1, m.planMi)) * 100)}% complete`;
   $('#sum-bar').style.width = `${Math.min(100, (m.doneMi / Math.max(1, m.planMi)) * 100)}%`;
 
   $('#sum-strip').innerHTML = m.matched.map(x => {
     const isK = x.day.kind === 'quality' || x.day.kind === 'key' || x.day.kind === 'long' || x.day.kind === 'race';
-    const cls = x.run ? 'done' : isK ? 'key' : x.day.kind === 'rest' ? 'rest' : '';
+    const isToday = x.day.date === TODAY_ISO;
+    const cls = [
+      x.run ? 'done' : '',
+      isToday ? 'today' : '',
+      isK ? 'key' : '',
+      x.day.kind === 'rest' ? 'rest' : ''
+    ].filter(Boolean).join(' ');
     const miTxt = x.run ? `${x.run.mi.toFixed(1)}` : (x.day.mi ? `${x.day.mi}` : 'Rest');
     return `<div class="ds-pill ${cls}"><span class="ds-dow">${fmtDOW(x.day.date).slice(0,1)}</span><span class="ds-mi num">${miTxt}</span><span class="ds-dot"></span></div>`;
   }).join('');
 
   const lastSleep = (D.sleep || []).slice().reverse().find(s => s.score > 0);
   const lastHrv = (D.hrv || []).slice(-1)[0];
-  const nextDay = m.matched.find(x => !x.run && x.day.date >= D.asof && x.day.kind !== 'rest') || m.matched.find(x => !x.run && x.day.kind !== 'rest');
+  const nextDay = m.matched.find(x => !x.run && x.day.date >= TODAY_ISO && x.day.kind !== 'rest') || m.matched.find(x => !x.run && x.day.kind !== 'rest');
   const nAnchor = m.keyDays.length;
   const anchorTxt = m.keyDays.map(d => `${fmtDOW(d.date)} ${d.title}`).join(' · ');
 
@@ -1228,7 +1304,7 @@ function workoutIcon(kind, done) {
 function renderWeekCard(item, idx, startOpen) {
   const {w, m} = item;
   const isCur = idx === curIdx;
-  const isPast = m.end < D.asof;
+  const isPast = m.end < TODAY_ISO;
   const badge = isCur ? '<span class="pill pill-now">Current</span>' : isPast ? '<span class="pill pill-done">Completed</span>' : `<span class="pill">${esc(w.phase)}</span>`;
   const daysHtml = m.matched.map(x => {
     const r = x.run;
@@ -1294,7 +1370,7 @@ function renderWeekCard(item, idx, startOpen) {
 function renderWeeks() {
   const past = [], active = [];
   allWeeks.forEach((item, idx) => {
-    if (item.m.end < D.asof && idx !== curIdx) past.push({item, idx});
+    if (item.m.end < TODAY_ISO && idx !== curIdx) past.push({item, idx});
     else active.push({item, idx});
   });
   const totPlan = allWeeks.reduce((a,x) => a + x.m.planMi, 0);
@@ -1565,6 +1641,35 @@ function renderProgress() {
       $('#rec-dot').setAttribute('cx', cx); $('#rec-dot').setAttribute('cy', yS(Math.max(40,s.score))); $('#rec-dot').setAttribute('opacity', '1');
       $('#rec-readout').innerHTML = `<strong>${fmtMD(s.date)}</strong> · Sleep <strong>${s.score}</strong> (${fmtHM(s.mins)}) · Overnight HR <strong>${s.hrAvg || '—'} bpm</strong>`;
     });
+  }
+
+  // 5) Training Block Comparison (Chicago vs CIM vs Ventura Live)
+  const blks = D.blocks || [];
+  if (blks.length) {
+    $('#blk-cards').innerHTML = blks.map(b => {
+      const pCls = b.isCurrent ? 'pill-now' : b.outcome.includes('DNS') ? 'pill-warn' : 'pill-done';
+      return `
+        <div class="blk-card ${b.isCurrent ? 'is-cur' : ''}">
+          <div class="blk-hd"><span class="blk-nm">${esc(b.name)}</span><span class="pill ${pCls}">${esc(b.outcome)}</span></div>
+          <div class="blk-dt">${fmtMD(b.start)} – ${fmtMD(b.end)} · ${b.weeks} wks</div>
+          <p class="blk-ap">${esc(b.approach)}</p>
+        </div>`;
+    }).join('');
+
+    const fmtVal = (b, fn) => b.runs > 0 ? fn(b) : (b.isCurrent ? 'Starts Dec 7' : '—');
+    const rows = [
+      ['Total miles', b => b.isCurrent ? `${b.totalMi.toFixed(0)}<small>of ${b.plannedMi.toFixed(0)} plan</small>` : `${b.totalMi.toFixed(0)} mi`],
+      ['Avg miles / week', b => b.isCurrent && !b.runs ? `0.0<small>50.1 plan</small>` : `${b.avgWkMi.toFixed(1)} mi`],
+      ['Time running', b => b.runs ? `${b.totalHrs.toFixed(1)} hrs<small>${b.avgWkHrs.toFixed(1)} h/wk</small>` : '—'],
+      ['Easy pace (flat-eq)', b => b.avgEasyPace ? `${fmtPace(b.avgEasyPace)}/mi<small>${b.avgEasyHr} bpm avg</small>` : '—'],
+      ['Heartbeats / mile<small>Lower = stronger engine</small>', b => b.beatsPerMi ? `${b.beatsPerMi.toLocaleString()}` : '—'],
+      ['Avg long run (13+ mi)', b => b.longCount ? `${b.avgLongMi.toFixed(1)} mi<small>${b.longCount} long runs</small>` : '—'],
+      ['Race-pace mi / LR', b => b.longCount ? `${b.avgLrMp.toFixed(1)} mi` : '—'],
+      ['Total race-pace mi in LRs', b => b.isCurrent ? `${b.lrMpTotal.toFixed(1)}<small>of ${b.plannedLrMp.toFixed(0)} plan</small>` : `${b.lrMpTotal.toFixed(1)} mi`]
+    ];
+    $('#blk-tbl').innerHTML = `
+      <thead><tr><th>Metric</th>${blks.map(b => `<th${b.isCurrent?' style="color:var(--accent-hi)"':''}>${esc(b.name)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([lbl, fn]) => `<tr><td>${lbl}</td>${blks.map(b => `<td class="${b.isCurrent?'cur-col':''}">${fn(b)}</td>`).join('')}</tr>`).join('')}</tbody>`;
   }
 }
 
