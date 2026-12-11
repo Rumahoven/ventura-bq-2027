@@ -1020,7 +1020,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
           <p class="course-sub">Sunday, February 21, 2027 · Fast net-downhill BQ course</p>
         </div>
         <div class="course-pills num">
-          <a id="explorer" href="Ventura.html" style="display:inline-flex;align-items:center;padding:10px 16px;background:#d1ff55;color:#111;border-radius:24px;font-weight:750;text-decoration:none;pointer-events:auto;position:relative;z-index:3">3D course flyover ↗</a>
+          <a id="explorer" href="Ventura.html" style="display:inline-flex;align-items:center;padding:10px 16px;background:#3b82f6;color:#fff;border-radius:24px;font-weight:750;text-decoration:none;pointer-events:auto;position:relative;z-index:3">3D course flyover ↗</a>
           <span class="c-pill">Start 955 ft</span>
           <span class="c-pill">Finish 28 ft</span>
           <span class="c-pill" style="color:var(--accent-hi)">-927 ft net</span>
@@ -1785,6 +1785,8 @@ function renderVentura() {
 // Boot
 renderSummary();
 renderWeeks();
+if(location.hash==='#ventura')setTab('ventura');
+window.addEventListener('hashchange',()=>{if(location.hash==='#ventura')setTab('ventura')});
 </script>
 </body>
 </html>
