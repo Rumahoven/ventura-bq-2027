@@ -1016,13 +1016,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <img src="assets/aerial-view-of-the-pier-ventura-california.jpg" width="1920" height="1281" alt="Aerial view of Ventura Pier and Ventura Beach" loading="lazy" decoding="async">
       <div class="course-banner-in">
         <div>
-          <h1 class="course-title">Ojai to Ventura Beach</h1>
+          <h1 class="course-title">Ojai to Ventura</h1>
           <p class="course-sub">Sunday, February 21, 2027 · Fast net-downhill BQ course</p>
         </div>
         <div class="course-pills num">
-          <span class="c-pill">Start 949 ft</span>
-          <span class="c-pill">Finish 18 ft</span>
-          <span class="c-pill" style="color:var(--accent-hi)">-931 ft net</span>
+          <a id="explorer" href="Ventura.html" style="display:inline-flex;align-items:center;padding:10px 16px;background:#d1ff55;color:#111;border-radius:24px;font-weight:750;text-decoration:none;pointer-events:auto;position:relative;z-index:3">3D course flyover ↗</a>
+          <span class="c-pill">Start 955 ft</span>
+          <span class="c-pill">Finish 28 ft</span>
+          <span class="c-pill" style="color:var(--accent-hi)">-927 ft net</span>
         </div>
       </div>
     </div>
@@ -1039,7 +1040,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
             <div class="gs-v num" id="g-avg">6:21/mi</div>
           </div>
           <div>
-            <div class="gs-k">Under 2:55 BQ</div>
+            <div class="gs-k">vs. 2:55 BQ</div>
             <div class="gs-v ok num" id="g-buf">-8:20</div>
           </div>
         </div>
@@ -1063,7 +1064,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
           <h2 class="chart-h">Course elevation &amp; checkpoints</h2>
           <p class="chart-plain">Respect the +66 ft rise through Mile 8, then run light and quick down the bike path.</p>
         </div>
-        <span class="pill pill-now num">-931 ft net</span>
+        <span class="pill pill-now num">-927 ft net</span>
       </div>
       <div class="chart-readout num" id="elev-readout">Drag across the elevation profile to see altitude and split at any mile</div>
       <div class="chart-wrap" id="elev-wrap"></div>
@@ -1674,17 +1675,13 @@ function renderProgress() {
 }
 
 // ── Render Tab 3: Ventura Course + Exact Cumulative Goal-Time Slider ──
-const VENTURA_ELEV = [
-  [0,949],[1,932],[2,925],[3,938],[4,955],[5,972],[6,990],[7,1004],[8,1015],
-  [9,945],[10,850],[11,750],[12,640],[13,540],[14,445],[15,355],[16,265],[17,185],
-  [18,125],[19,88],[20,62],[21,45],[22,32],[23,24],[24,20],[25,19],[26.2,18]
-];
+const VENTURA_ELEV = [[0, 955], [1, 985], [2, 860], [3, 877], [4, 807], [5, 757], [6, 749], [7, 784], [8, 849], [9, 861], [10, 789], [11, 751], [12, 788], [13, 710], [14, 642], [15, 622], [16, 561], [17, 438], [18, 332], [19, 285], [20, 240], [21, 205], [22, 165], [23, 136], [24, 92], [25, 52], [26, 25], [26.2, 28]];
 const MILE_WEIGHTS = [
   1.018,1.012,1.008,1.006,1.006,1.008,1.010,1.014,
   0.986,0.982,0.980,0.978,0.980,0.982,0.985,0.988,0.992,
   1.002,1.004,1.006,1.006,1.006,1.006,1.004,1.002,0.998,0.995
 ];
-const DIST_STEPS = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0.2];
+const DIST_STEPS = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0.21875];
 const WEIGHT_SUM = DIST_STEPS.reduce((a,d,i) => a + d * MILE_WEIGHTS[i], 0);
 
 function computeSplits(targetSecs) {
@@ -1701,23 +1698,25 @@ function computeSplits(targetSecs) {
 
 let currentSplits = computeSplits(10000);
 function updateGoal(secs) {
+  try { localStorage.venturaGoal = secs; } catch {}
+  $('#explorer').href = (matchMedia('(pointer:coarse), (max-width: 820px)').matches?'Ventura-Mobile.html':'Ventura.html')+'?goal=' + secs;
   currentSplits = computeSplits(secs);
   const avg = secs / 26.21875;
   const buf = 10500 - secs;
   $('#g-fin').textContent = fmtTime(secs);
   $('#g-avg').textContent = `${fmtPace(avg)}/mi`;
-  $('#g-buf').textContent = `-${fmtTime(buf)}`;
+  $('#g-buf').textContent = `${buf>=0?'-':'+'}${fmtTime(Math.abs(buf))}`;
 
   const p1 = (currentSplits.cum[8] - currentSplits.cum[0]) / 8;
   const p2 = (currentSplits.cum[17] - currentSplits.cum[8]) / 9;
   const p3 = (currentSplits.cum[22] - currentSplits.cum[17]) / 5;
-  const p4 = (currentSplits.cum[27] - currentSplits.cum[22]) / 4.2;
+  const p4 = (currentSplits.cum[27] - currentSplits.cum[22]) / 4.21875;
 
   $('#phase-grid').innerHTML = [
-    ['Miles 1–8', 'Ojai Valley', p1, 'Relax up the gentle +66 ft rise. HR 156–162 bpm.'],
-    ['Miles 9–17', 'Bike Path Drop', p2, 'Quick cadence down -830 ft. Never over-stride.'],
+    ['Miles 1–8', 'Ojai Valley', p1, 'Settle into the early climb and the rolling Ojai loop.'],
+    ['Miles 9–17', 'Valley descent', p2, 'Transition from town to the downhill trail.'],
     ['Miles 18–22', 'Hold Your Form', p3, 'Legs feel the drop here. Stay locked on gels.'],
-    ['Miles 23–26.2', 'Ventura Beach', p4, 'Flat oceanfront finish into Ventura Pier.']
+    ['Miles 23–26.2', 'Into Ventura', p4, 'Follow the trail into downtown Ventura.']
   ].map(([m,n,p,nt]) => `
     <div class="phase-card">
       <div class="phase-mi">${m}</div>
@@ -1744,7 +1743,18 @@ function updateGoal(secs) {
 
 function renderVentura() {
   const slider = $('#goal-slider');
-  updateGoal(Number(slider.value));
+  const syncGoal = () => {
+    let secs = Number(slider.value);
+    try { secs = Number(localStorage.venturaGoal) || secs; } catch {}
+    slider.min = Math.min(9900,secs); slider.max = Math.max(10200,secs); slider.step=1;
+    slider.value = secs;
+    const ticks = document.querySelectorAll('#tab-ventura .slider-ticks span');
+    [Number(slider.min),(Number(slider.min)+Number(slider.max))/2,Number(slider.max)].forEach((t,i)=>ticks[i].textContent=fmtTime(Math.round(t)));
+    updateGoal(secs);
+  };
+  syncGoal();
+  window.addEventListener('pageshow', syncGoal);
+  window.addEventListener('storage', e=>{ if(e.key==='venturaGoal') syncGoal() });
   slider.addEventListener('input', () => updateGoal(Number(slider.value)));
 
   const W = 680, H = 200, L = 54, R = 28, T = 16, B = 28;
@@ -1759,7 +1769,7 @@ function renderVentura() {
       ${[0,8,13.1,20,26.2].map(m => `<text x="${x(m)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8b95a6">Mi ${m}</text>`).join('')}
       <path d="${areaD}" fill="url(#g-el)"/>
       <path d="${lineD}" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="${x(8)}" cy="${y(1015)}" r="4.5" fill="#fff" stroke="#3b82f6" stroke-width="2"/>
+      <circle cx="${x(8)}" cy="${y(849)}" r="4.5" fill="#fff" stroke="#3b82f6" stroke-width="2"/>
       <line id="el-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.45)" stroke-dasharray="3 3" opacity="0"/>
       <circle id="el-dot" cx="0" cy="0" r="5.5" fill="#3b82f6" stroke="#fff" stroke-width="2" opacity="0"/>
     </svg>`;
