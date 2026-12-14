@@ -7,7 +7,7 @@ body{margin:0;color:#fafafa;background:#151922;font:14px system-ui,-apple-system
 #overlay{cursor:grab}#overlay:active{cursor:grabbing}
 button,a,input,select{font:inherit;color:inherit;touch-action:manipulation}button,a,select{border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;min-height:44px;padding:0 12px;border-radius:25px;font-weight:600;text-decoration:none;white-space:nowrap}
 button:active,a:active{background:#ffffff22}svg{width:20px;height:20px}button:focus-visible,a:focus-visible{outline:2px solid #91c3ff}
-.glass,dialog{color:#fff;border:1px solid #ffffff2e;box-shadow:0 4px 19px #0a101b25,inset 0 1px #ffffff0d;background:linear-gradient(150deg,#ffffff09,transparent 55%),#101519e0;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.glass,dialog{color:#fff;text-shadow:0 1px 3px #070c1777;border:1px solid #ffffff3a;box-shadow:0 4px 19px #0a101b25,inset 0 1px #ffffff0d;background:linear-gradient(150deg,#ffffff12,transparent 55%),#10151a9e;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 @media(hover:hover){button:hover,a:hover{background-color:#2a343e}dialog button:hover,#zoom button:hover,footer button:not(.primary):hover{background:#ffffff15}}
 header{position:fixed;top:max(12px,env(safe-area-inset-top));left:var(--edge);right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;pointer-events:none}header>*{pointer-events:auto}
 #exit{width:46px;padding:0;height:46px;z-index:2}#goal{gap:10px;padding:5px 16px;border-radius:16px;min-height:48px}#goal svg{color:#9fcfff}#time{font-size:18px;letter-spacing:-.4px}#bq{font-size:11px;font-weight:500;color:#e3edff;margin-top:2px}#splits{font-size:13px}
@@ -24,7 +24,7 @@ footer{position:fixed;bottom:var(--bottom);width:min(850px,calc(100% - 24px));le
 small{font-size:10px;color:#d6e1f0;text-transform:uppercase;letter-spacing:.7px;font-weight:600}
 b{display:block;font-size:19px;letter-spacing:-.6px;margin-top:3px}em{font-size:11px;color:#e4eeff;font-style:normal;font-weight:500;letter-spacing:0}
 #graph{grid-column:1/-1;border-top:1px solid #ffffff30;padding-top:10px}#caption{font-size:12px;color:#ecf2fa}#distance{font-size:13px;font-weight:650}#profile{display:block;width:100%;height:66px;touch-action:none;cursor:crosshair}
-dialog{width:min(490px,calc(100% - 16px));max-height:86dvh;overflow:auto;border-radius:21px;padding:20px;background-color:#101519f5}
+dialog{width:min(490px,calc(100% - 16px));max-height:86dvh;overflow:auto;border-radius:21px;padding:20px;background-color:#10151ad2}
 dialog::backdrop{background:#0c152955}dialog h2{font-size:21px;letter-spacing:-.6px;margin:8px 0 18px}dialog p{color:#d4deed;line-height:1.45;font-size:13px}.close{float:right;background:#ffffff12;width:44px;padding:0}
 table{width:100%;border-collapse:collapse;text-align:right;font-size:13px}th,td{border-bottom:1px solid #ffffff20;padding:3px}th{font-size:11px;color:#dae4f2;position:sticky;top:-20px;background:#151b20;height:35px}th:first-child,td:first-child{text-align:left}td button{color:#98c6ff;padding:0 5px}tr.current,tbody tr:hover{background:#458dff30}tbody tr{cursor:pointer}
 #steps{display:flex;gap:8px;clear:both;padding-top:8px}#steps div{flex:1;display:grid;text-align:center;border-radius:17px;background:#ffffff0e}
@@ -72,4 +72,4 @@ details summary{color:#becbd9;font-size:12px}pre{white-space:pre-wrap;font-size:
 <button class=glass id=restore data-i=restore aria-label="Show route and controls" title="Show route and controls"></button>
 <a id=credit href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <dialog id=modal></dialog><div id=loading class=glass>Preparing terrain…</div>
-<script src="course-view.js?v=1b66b06273f1" defer></script></html>
+<script src="course-view.js?v=62ec3f64862a" defer></script></html>
