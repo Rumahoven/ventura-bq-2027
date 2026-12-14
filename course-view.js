@@ -4560,6 +4560,18 @@ uniform sampler2D grain,verge;
             cover=mix(cover,foothill,exposed*.87);
             float meadowEdge=smoothstep(.32,.67,.55*gaps.g+.31*brush.r+.22*rock.g);
             cover*=mix(vec3(.81,.82,.69),vec3(1.12,1.05,1.01),meadowEdge);
+            // Fixed grass clumps and dry seed heads. Filter the fine fibres
+            // out before they become subpixel during forward motion.
+            float meadowMask=grass*(1.-exposed*.82)*(1.-built*.72);
+            float moisture=smoothstep(.32,.72,.33*wash.g+.35*gaps.r+.23*brush.g+.17*mid.r);
+            float sward=smoothstep(.35,.71,.54*mid.g+.32*rock.b+.21*micro.g);
+            vec3 pasture=mix(vec3(.254,.184,.078),vec3(.063,.137,.039),moisture);
+            pasture*=.66+.57*sward+.24*brush.r;
+            float closeGrass=1.-smoothstep(.06,.34,length(vViewPosition));
+            float straw=smoothstep(.61,.79,micro.b+.095*mid.a)*closeGrass;
+            cover=mix(cover,pasture,.41*meadowMask);
+            cover*=1.+meadowMask*(.28*(sward-.5)+.24*(micro.a-.5)*closeGrass);
+            cover+=vec3(.115,.088,.036)*straw*meadowMask*(1.-.62*moisture);
             // Dust and gravel give way to a low green swale.
             float edgeMetres=10.-14.*texture2D(verge,vec2(vMapUv.x,1.-vMapUv.y)).r;
             float margin=edgeMetres+.92*(mid.g-.5)+.68*(micro.r-.5)+2.51*(rock.g-.5);
