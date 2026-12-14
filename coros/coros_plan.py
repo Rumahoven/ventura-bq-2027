@@ -96,9 +96,9 @@ C += [
 # W2: Dec 14–20 (Base + Sub-T, 52 mi) — dayNo 7..13
 C += [
     easy(7, 5.5, hill_sprints=True),
-    course(8, "Sub-T 3 × 10 min (10 mi)",
-           "2.4 mi warm-up, 3 × 10 min at 6:15–6:20 with 2 min easy jogs (~9:45/mi, no HR target), 2.4 mi cool-down. Exact 10 mi out-and-back. PM: eccentric leg strength.",
-           [wu(2.4), *clean_intervals(3, sec(2, time=600, **pace('6:15', '6:20')), 120), cd(2.4)]),
+    course(8, "Indoor Uphill Sub-T · 6 × 5 min @ 6%",
+           "Start in Indoor Run mode on treadmill. 15 min easy warm-up (last 5 min at 8% incline, HR 125–140), then 6 × 5 min at 6% incline (7.3–7.7 mph, govern by HR 158–164, cap 166) with 90s easy jog recovery at 6% incline, then 12 min easy cool-down at 1%. PM: 15–20 min eccentric leg strength.",
+           [sec(1, time=900, **EASY), *clean_intervals(6, sec(2, time=300, intensityType=1, intensityValueStart=158, intensityValueEnd=164), 90), sec(4, time=720)]),
     easy(9, 5, recovery=True),
     ml(10, 10.5, "PM: 15 min low-DOMS glute/core."),
     easy(11, 5, strides=True),

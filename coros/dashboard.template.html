@@ -1162,17 +1162,20 @@ const bikesByDate = {};
 function matchWeek(wk) {
   const start = wk.days[0].date, end = wk.days[wk.days.length - 1].date;
   const wkRuns = (D.runs || []).filter(r => r.date >= start && r.date <= end).map(r => ({...r, used:false}));
+  // Pass 1: Match same-day runs to non-rest planned workouts first
   const matched = wk.days.map(day => {
     const bikes = bikesByDate[day.date] || [];
+    if (day.kind === 'rest') return {day, run:null, status:null, bikes};
     const same = wkRuns.filter(r => !r.used && r.date === day.date);
     if (same.length) {
       same.sort((a,b) => Math.abs(a.mi - (day.mi || 0)) - Math.abs(b.mi - (day.mi || 0)));
       const pick = same[0];
       pick.used = true;
-      return {day, run:pick, status: day.kind === 'rest' ? 'EXTRA' : 'DONE', bikes};
+      return {day, run:pick, status:'DONE', bikes};
     }
     return {day, run:null, status:null, bikes};
   });
+  // Pass 2: Match any remaining runs (including runs done on a rest day like Sat->Sun) to unmatched workouts with similar mileage
   matched.forEach(m => {
     if (m.run || !m.day.mi || m.day.kind === 'rest') return;
     const cand = wkRuns.filter(r => !r.used && Math.abs(r.mi - m.day.mi) <= Math.max(2.5, m.day.mi * 0.35));
@@ -1181,6 +1184,16 @@ function matchWeek(wk) {
       cand[0].used = true;
       m.run = cand[0];
       m.status = 'MOVED';
+    }
+  });
+  // Pass 3: Any leftover run on a rest day that didn't fulfill a moved workout shows as EXTRA
+  matched.forEach(m => {
+    if (m.run || m.day.kind !== 'rest') return;
+    const same = wkRuns.filter(r => !r.used && r.date === m.day.date);
+    if (same.length) {
+      same[0].used = true;
+      m.run = same[0];
+      m.status = 'EXTRA';
     }
   });
   const planMi = wk.days.reduce((a,d) => a + (d.mi || 0), 0);
