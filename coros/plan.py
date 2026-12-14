@@ -14,7 +14,7 @@ W = [
 
  (2, "Base + Sub-T", "Build", "2026-12-14", "Re-ignite lactate clearance (30 min sub-T) and rebuild 50+ mi aerobic durability + eccentric quad prep.", [
   ("2026-12-14", "easy", "5.5 mi easy + hill sprints", 5.5, "HR <= 138, finish with 6 x 12–15s steep hill sprints (90s walk). Optional 45–60 min Z1 bike."),
-  ("2026-12-15", "quality", "8 mi · 6 × 5 min @ 6% incline", 8.0, "Indoor treadmill SWAP sub-T. 15 min WU (last 5 min @ 8% easy), 6 × 5 min @ 6% incline (7.3–7.7 mph, HR 158–164, cap 166) w/ 90s easy jog @ 6%, 10–15 min CD @ 1%. PM: 15–20 min eccentric leg strength."),
+  ("2026-12-15", "quality", "8 mi · 6 × 5 min @ 6% incline", 8.0, "Indoor treadmill SWAP sub-T (no HR cap, govern by smooth breathing). WU: 10m @ 1–2% + 5m @ 8% easy. Main: 6 × 5m @ 6% w/ 90s easy jog @ 6% — Rep 1: 7.3 mph, Rep 2: 7.4, Rep 3–4: 7.5, Rep 5–6: 7.6 mph. CD: 12m @ 1%. PM: 15–20 min eccentric leg strength."),
   ("2026-12-16", "easy", "5 mi recovery + Z1 bike", 5.0, "Pure recovery, HR <= 136–138. 60 min Z1 Peloton (HR < 130)."),
   ("2026-12-17", "ml", "10.5 mi medium-long", 10.5, "Aerobic, HR <= 140–142. PM: 15 min low-DOMS glute/core."),
   ("2026-12-18", "easy", "5 mi easy + strides", 5.0, "HR <= 138, 6 × 20s strides with 0.55 mi left."),

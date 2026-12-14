@@ -97,8 +97,8 @@ C += [
 C += [
     easy(7, 5.5, hill_sprints=True),
     course(8, "Indoor Uphill Sub-T · 6 × 5 min @ 6%",
-           "Start in Indoor Run mode on treadmill. 15 min easy warm-up (last 5 min at 8% incline, HR 125–140), then 6 × 5 min at 6% incline (7.3–7.7 mph, govern by HR 158–164, cap 166) with 90s easy jog recovery at 6% incline, then 12 min easy cool-down at 1%. PM: 15–20 min eccentric leg strength.",
-           [sec(1, time=900, **EASY), *clean_intervals(6, sec(2, time=300, intensityType=1, intensityValueStart=158, intensityValueEnd=164), 90), sec(4, time=720)]),
+           "Start in Indoor Run mode on treadmill (no HR cap; govern by controlled breathing, finish with 1-2 reps in reserve). WU: 10m easy @ 1-2%, then 5m easy @ 8%. Main: 6 x 5m @ 6% w/ 90s easy jog @ 6% — Rep 1: 7.3 mph | Rep 2: 7.4 mph | Rep 3-4: 7.5 mph | Rep 5-6: 7.6 mph. CD: 12m easy @ 1%. PM: eccentric leg strength.",
+           [sec(1, time=900, **EASY), *clean_intervals(6, sec(2, time=300), 90), sec(4, time=720)]),
     easy(9, 5, recovery=True),
     ml(10, 10.5, "PM: 15 min low-DOMS glute/core."),
     easy(11, 5, strides=True),
