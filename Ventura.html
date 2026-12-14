@@ -1,38 +1,39 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#12141b"><title>Ventura · 3D course</title>
+<!doctype html><html lang=en><link rel="icon" href="data:,"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#12141b"><title>Ventura · 3D course</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;color:#fafafa;background:#151922;font:14px -apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;overscroll-behavior:none;overflow:hidden;--blue:#3b82f6;--edge:max(12px,env(safe-area-inset-left));--bottom:max(12px,env(safe-area-inset-bottom))}
+body{margin:0;color:#fafafa;background:#151922;font:14px system-ui,-apple-system,BlinkMacSystemFont,Inter,Arial,sans-serif;font-variant-numeric:tabular-nums;overscroll-behavior:none;overflow:hidden;--blue:#3b82f6;--edge:max(12px,env(safe-area-inset-left));--bottom:max(12px,env(safe-area-inset-bottom))}
 #terrain,#overlay,#shade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#shade{background:linear-gradient(#07112450,transparent 21%,transparent 72%,#0b11204d);pointer-events:none}
+#shade{background:linear-gradient(#08142a1a,transparent 20%,transparent 71%,#09172830);pointer-events:none}
 #overlay{cursor:grab}#overlay:active{cursor:grabbing}
 button,a,input,select{font:inherit;color:inherit;touch-action:manipulation}button,a,select{border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;min-height:44px;padding:0 12px;border-radius:25px;font-weight:600;text-decoration:none;white-space:nowrap}
 button:active,a:active{background:#ffffff22}svg{width:20px;height:20px}button:focus-visible,a:focus-visible{outline:2px solid #91c3ff}
-.glass,dialog{color:white;border:1px solid #ffffff45;box-shadow:0 5px 20px #06091624,inset 0 1px #ffffff14;background:linear-gradient(125deg,#ffffff12,transparent),#111622a8;-webkit-backdrop-filter:blur(22px) saturate(145%);backdrop-filter:blur(22px) saturate(145%)}
+.glass,dialog{color:#fff;border:1px solid #ffffff2e;box-shadow:0 4px 19px #0a101b25,inset 0 1px #ffffff0d;background:linear-gradient(150deg,#ffffff09,transparent 55%),#101519e0;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@media(hover:hover){button:hover,a:hover{background-color:#2a343e}dialog button:hover,#zoom button:hover,footer button:not(.primary):hover{background:#ffffff15}}
 header{position:fixed;top:max(12px,env(safe-area-inset-top));left:var(--edge);right:max(12px,env(safe-area-inset-right));display:flex;justify-content:space-between;align-items:center;pointer-events:none}header>*{pointer-events:auto}
-#exit{width:46px;padding:0;height:46px;z-index:2}#goal{gap:10px;padding:5px 16px;border-radius:29px;min-height:52px}#goal svg{color:#9fcfff}#time{font-size:18px;letter-spacing:-.4px}#bq{font-size:11px;font-weight:500;color:#e3edff;margin-top:2px}#splits{font-size:13px}
+#exit{width:46px;padding:0;height:46px;z-index:2}#goal{gap:10px;padding:5px 16px;border-radius:16px;min-height:48px}#goal svg{color:#9fcfff}#time{font-size:18px;letter-spacing:-.4px}#bq{font-size:11px;font-weight:500;color:#e3edff;margin-top:2px}#splits{font-size:13px}
 #tools{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 66px);display:grid;justify-items:end;gap:12px}
 #zoom{display:grid;border-radius:24px}#zoom button{width:44px;padding:0}#zoom button+button{border-top:1px solid #ffffff33}#overview{font-size:13px}
-footer{position:fixed;bottom:var(--bottom);width:min(850px,calc(100% - 24px));left:50%;transform:translateX(-50%);border-radius:26px;padding:15px 19px;display:grid;gap:12px;grid-template-columns:1fr 1fr;align-items:center}
+footer{position:fixed;bottom:var(--bottom);width:min(850px,calc(100% - 24px));left:50%;transform:translateX(-50%);border-radius:21px;padding:13px 18px;display:grid;gap:9px;grid-template-columns:1fr 1fr;align-items:center}
 #controls,#caption,#metrics,#actions{display:flex;align-items:center}#controls{gap:12px}#caption,#metrics{justify-content:space-between}
 .primary{background:var(--blue);color:white;box-shadow:inset 0 1px 1px #ffffff45,0 2px 8px #14274640}.primary:active{background:#2563eb}
 #play{width:49px;height:49px;padding:0;flex:none}#play svg{width:23px;height:23px}
 #title{font-size:19px;font-weight:700;letter-spacing:-.55px;white-space:nowrap}
 #sub{color:#dae4f3;font-size:12px;margin-top:3px;white-space:nowrap}
-#actions{margin-left:auto;gap:2px}#actions button{width:38px;padding:0}select{background:#ffffff1a;height:42px;font-size:13px;padding:0 7px}option{background:#232733}
+#actions{margin-left:auto;gap:2px}#actions button{width:38px;padding:0}select{background:#ffffff10;height:40px;border-radius:12px;font-size:13px;padding:0 7px}option{background:#232733}
 #metrics{gap:6px;border-left:1px solid #ffffff30;padding-left:16px}
 small{font-size:10px;color:#d6e1f0;text-transform:uppercase;letter-spacing:.7px;font-weight:600}
 b{display:block;font-size:19px;letter-spacing:-.6px;margin-top:3px}em{font-size:11px;color:#e4eeff;font-style:normal;font-weight:500;letter-spacing:0}
-#graph{grid-column:1/-1;border-top:1px solid #ffffff30;padding-top:10px}#caption{font-size:12px;color:#ecf2fa}#distance{font-size:13px;font-weight:650}#profile{display:block;width:100%;height:76px;touch-action:none;cursor:crosshair}
-dialog{width:min(490px,calc(100% - 16px));max-height:86dvh;overflow:auto;border-radius:26px;padding:20px;background-color:#151a25de}
+#graph{grid-column:1/-1;border-top:1px solid #ffffff30;padding-top:10px}#caption{font-size:12px;color:#ecf2fa}#distance{font-size:13px;font-weight:650}#profile{display:block;width:100%;height:66px;touch-action:none;cursor:crosshair}
+dialog{width:min(490px,calc(100% - 16px));max-height:86dvh;overflow:auto;border-radius:21px;padding:20px;background-color:#101519f5}
 dialog::backdrop{background:#0c152955}dialog h2{font-size:21px;letter-spacing:-.6px;margin:8px 0 18px}dialog p{color:#d4deed;line-height:1.45;font-size:13px}.close{float:right;background:#ffffff12;width:44px;padding:0}
-table{width:100%;border-collapse:collapse;text-align:right;font-size:13px}th,td{border-bottom:1px solid #ffffff20;padding:3px}th{font-size:11px;color:#dae4f2;position:sticky;top:-20px;background:#242a36;height:35px}th:first-child,td:first-child{text-align:left}td button{color:#98c6ff;padding:0 5px}tr.current,tbody tr:hover{background:#458dff30}tbody tr{cursor:pointer}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:13px}th,td{border-bottom:1px solid #ffffff20;padding:3px}th{font-size:11px;color:#dae4f2;position:sticky;top:-20px;background:#151b20;height:35px}th:first-child,td:first-child{text-align:left}td button{color:#98c6ff;padding:0 5px}tr.current,tbody tr:hover{background:#458dff30}tbody tr{cursor:pointer}
 #steps{display:flex;gap:8px;clear:both;padding-top:8px}#steps div{flex:1;display:grid;text-align:center;border-radius:17px;background:#ffffff0e}
 #steps button{width:100%}#steps output{font-size:32px;font-weight:600}#steps small{margin-top:3px}
 input[type=range]{width:100%;height:40px;margin:13px 0 0;accent-color:var(--blue)}#preview{text-align:center;color:white;font-size:16px;margin:8px 0 18px}#apply{width:100%;height:50px}
 .choice{width:100%;justify-content:space-between;border-bottom:1px solid #ffffff20;border-radius:0;height:54px}.choice span{color:#b9d6ff;font-size:13px}
 #loading{position:fixed;top:45%;left:50%;transform:translateX(-50%);padding:14px;border-radius:20px;white-space:nowrap}
 @media(max-width:790px){
-footer{grid-template-columns:1fr;padding:12px 14px;gap:10px}#metrics{border:0;padding:0}#actions button{width:35px}#title{font-size:17px}#sub{font-size:11px}#controls{gap:9px}#profile{height:66px}#graph{padding-top:7px}#play{width:46px;height:46px}
+footer{grid-template-columns:1fr;padding:12px 14px;gap:10px}#metrics{border:0;padding:0}#actions button{width:35px}#title{font-size:17px}#sub{font-size:11px}#controls{gap:9px}#profile{height:57px}#graph{padding-top:7px}#play{width:46px;height:46px}
 #zoom{display:none}#splits{padding:0 10px}#goal{padding:4px 13px;gap:6px}#time{font-size:17px}
 dialog{padding:14px}td,th{padding:2px;font-size:12px}th{font-size:10px;top:-14px}
 }
@@ -44,13 +45,31 @@ footer{grid-template-columns:1fr 1fr;gap:6px;padding:9px 12px;width:calc(100% - 
 @media(max-height:550px){#actions button{width:28px}#actions select{padding:0 4px}#controls{gap:4px}#play{width:42px;height:42px}#title{font-size:14px}#sub{font-size:10px}footer{column-gap:14px}}
 @media(max-height:550px) and (max-width:750px){#splits svg,#overview svg,#goal svg{display:none}#tools{right:calc(var(--edge) + 78px)}#actions button{display:none}}
 @media(max-width:360px) and (min-height:551px){#actions button{width:26px}footer{padding-inline:10px}#splits{min-width:50px}}
+#layers{width:44px;height:44px;padding:0;border-radius:50%}details{margin-top:16px}summary{cursor:pointer}#terrain{filter:contrast(1.065) saturate(1.06) brightness(1.012)}
+#tools{gap:8px}#layers,#cinema,#restore{height:44px;width:44px;padding:0}
+#restore{display:none;position:fixed;top:max(12px,env(safe-area-inset-top));right:var(--edge)}
+.cinema #restore{display:flex;opacity:.68}.cinema #restore:hover,.cinema #restore:focus-visible{opacity:1}
+.cinema :is(header,footer,#tools,#shade){visibility:hidden}
+#credit{position:fixed;right:var(--edge);bottom:var(--bottom);min-height:20px;background:#0c1017b5;color:#fff;font-size:10px;border-radius:6px;font-weight:450;padding:4px 7px}
+@media(max-width:1190px){body:not(.cinema) #credit{bottom:calc(var(--cardTop,220px) + 5px);right:max(12px,calc(50% - 415px))}}
+#modal p a{display:inline;min-height:0;padding:0;text-decoration:underline;text-underline-offset:3px;white-space:normal}
+#modal .choice{font-weight:550;padding-inline:3px;height:49px}
+#modal .choice span{font-weight:450;color:#bcd6f8}
+#wholeRun{width:100%;margin-top:16px;border-radius:13px}
+details summary{color:#becbd9;font-size:12px}pre{white-space:pre-wrap;font-size:11px}
+#profile:focus-visible{outline:2px solid #82bdff}
+@media(max-height:550px){#tools{grid-template-columns:auto auto auto;right:calc(var(--edge) + 106px)}body:not(.cinema) #credit{right:var(--edge)}}
+@media(max-height:550px) and (max-width:750px){#tools{right:calc(var(--edge) + 72px);grid-template-columns:auto;gap:4px}}
+@media(max-width:370px){#actions select{width:54px}#title{font-size:14px}#sub{letter-spacing:-.25px}#controls{gap:5px}}
 </style>
 <canvas id=terrain></canvas><div id=shade></div><canvas id=overlay aria-label="3D course map"></canvas>
 <header><a class=glass id=exit href="./#ventura" aria-label="Return to dashboard" title="Return to dashboard"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></a>
 <button class=glass id=goal data-i=target aria-label="Edit goal time"><div><div id=time>Goal time</div><div id=bq></div></div></button>
 <button id=splits class=glass data-i=list>Splits</button></header>
-<div id=tools><button class=glass id=overview data-i=map>Sections</button><div class=glass id=zoom><button id=plus title="Zoom in" data-i=plus></button><button id=minus title="Zoom out" data-i=minus></button><button id=north title="Face north" data-i=north></button></div></div>
+<div id=tools><button class=glass id=overview data-i=map>Sections</button><button class=glass id=layers aria-label="Scenic views" title="Scenic views"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button><button class=glass id=cinema data-i=reset title="Hide route and controls" aria-label="Hide route and controls"></button><div class=glass id=zoom><button id=plus title="Zoom in" data-i=plus></button><button id=minus title="Zoom out" data-i=minus></button><button id=north title="Face north" data-i=north></button></div></div>
 <footer class=glass><div id=controls><button class=primary id=play title="Start flyover"></button><div><div id=title></div><div id=sub></div></div><div id=actions><button id=prev data-i=prev title="Previous"></button><select id=speed aria-label="Flyover speed"><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><button id=next data-i=next title="Next"></button></div></div>
 <div id=metrics></div><div id=graph><div id=caption><span id=distance></span><span id=read></span></div><canvas id=profile tabindex=0 role=slider aria-label="Elevation profile, miles" aria-valuemin=0 aria-valuemax=26.21875></canvas></div></footer>
+<button class=glass id=restore data-i=restore aria-label="Show route and controls" title="Show route and controls"></button>
+<a id=credit href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
 <dialog id=modal></dialog><div id=loading class=glass>Preparing terrain…</div>
-<script src="course-view.js?v=7e0453d93" defer></script></html>
+<script src="course-view.js?v=1b66b06273f1" defer></script></html>
