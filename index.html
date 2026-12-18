@@ -1145,15 +1145,30 @@ const cleanCopy = s => esc(s)
   .replace(/(\d:\d\d(?:[–-]\d:\d\d)?\/mi|\d+\s*bpm)/g, '<span class="nw">$1</span>');
 
 // ── Tabs ──
-let progressDrawn = false, venturaDrawn = false;
-function setTab(name) {
-  $$('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== name; });
-  $$('[data-tab]').forEach(btn => { btn.classList.toggle('on', btn.dataset.tab === name); });
-  window.scrollTo({top:0,behavior:'instant'});
-  if (name === 'progress' && !progressDrawn) { renderProgress(); progressDrawn = true; }
-  if (name === 'ventura' && !venturaDrawn) { renderVentura(); venturaDrawn = true; }
+let progressDrawn = false, venturaDrawn = false, currentTab = 'weeks';
+const VALID_TABS = new Set(['weeks', 'progress', 'ventura']);
+const TAB_KEY = 'venturaActiveTab';
+const SCROLL_KEY = 'venturaTabScroll:';
+function saveScroll() {
+  try { sessionStorage.setItem(SCROLL_KEY + currentTab, String(Math.round(window.scrollY || 0))); } catch {}
+}
+function setTab(name, opts = {}) {
+  const next = VALID_TABS.has(name) ? name : 'weeks';
+  if (opts.scroll !== false && next !== currentTab) saveScroll();
+  currentTab = next;
+  $$('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== next; });
+  $$('[data-tab]').forEach(btn => { btn.classList.toggle('on', btn.dataset.tab === next); });
+  if (opts.updateHash !== false) {
+    const h = '#' + next;
+    if (location.hash !== h) history.replaceState(null, '', h);
+    try { localStorage.setItem(TAB_KEY, next); } catch {}
+  }
+  if (next === 'progress' && !progressDrawn) { renderProgress(); progressDrawn = true; }
+  if (next === 'ventura' && !venturaDrawn) { renderVentura(); venturaDrawn = true; }
+  if (opts.scroll !== false) window.scrollTo({top:0,behavior:'instant'});
 }
 $$('[data-tab]').forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
+window.addEventListener('pagehide', saveScroll);
 
 // ── Run matching + bike awareness ──
 const bikesByDate = {};
@@ -1798,8 +1813,20 @@ function renderVentura() {
 // Boot
 renderSummary();
 renderWeeks();
-if(location.hash==='#ventura')setTab('ventura');
-window.addEventListener('hashchange',()=>{if(location.hash==='#ventura')setTab('ventura')});
+(() => {
+  const hashTab = location.hash.slice(1);
+  let savedTab = '';
+  try { savedTab = localStorage.getItem(TAB_KEY) || ''; } catch {}
+  const initialTab = VALID_TABS.has(hashTab) ? hashTab : (VALID_TABS.has(savedTab) ? savedTab : 'weeks');
+  setTab(initialTab, { scroll: false });
+  let savedY = 0;
+  try { savedY = Number(sessionStorage.getItem(SCROLL_KEY + initialTab) || 0); } catch {}
+  if (savedY > 0) requestAnimationFrame(() => window.scrollTo({top:savedY,behavior:'instant'}));
+})();
+window.addEventListener('hashchange', () => {
+  const t = location.hash.slice(1);
+  if (VALID_TABS.has(t)) setTab(t, { updateHash: false });
+});
 </script>
 </body>
 </html>
