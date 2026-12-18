@@ -27,5 +27,6 @@ git add index.html
 git commit -m "Auto-sync COROS data ($(date '+%Y-%m-%d'))
 
 Verified: automated launchd build.py --fetch"
+git pull --rebase --autostash origin main
 git push origin main
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] Pushed updated dashboard to GitHub Pages."
