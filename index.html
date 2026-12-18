@@ -276,8 +276,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .ds-mi{font-size:13.5px;font-weight:700;color:var(--ink)}
 .ds-dot{width:5px;height:5px;border-radius:50%;background:var(--dim);margin-top:1px}
 .ds-pill.done .ds-dot{background:var(--ok)}
-.ds-pill.key .ds-dot{background:var(--accent-hi)}
 .ds-pill.today .ds-dot{background:var(--accent-hi)}
+.ds-pill.done.today{background:var(--ok-soft);border-color:rgba(34,197,94,.45);box-shadow:0 0 0 1px rgba(59,130,246,.45)}
+.ds-pill.done.today .ds-dow{color:var(--ok)}
+.ds-pill.done.today .ds-dot{background:var(--ok)}
+.ds-pill.key .ds-dot{background:var(--accent-hi)}
 
 .metric-grid{
   display:grid;

@@ -13,7 +13,8 @@ BIKE_TYPES = {200, 201, 202, 203, 204}
 
 def call(tool, args):
     r = subprocess.run(['coros-mcp', 'call-tool', '--tool', tool, '--arguments-json', json.dumps(args)], capture_output=True, text=True)
-    if not r.stdout.strip():
+    if r.returncode != 0 or not r.stdout.strip():
+        print(f"[warn] {tool} failed (rc={r.returncode}): {(r.stderr or 'empty stdout').strip()[:200]}", file=sys.stderr)
         return ''
     d = json.loads(r.stdout)
     t = d['content'][0]['text']
@@ -62,7 +63,11 @@ def fetch():
         ('queryRecoveryStatus', {}, 'recovery.txt'),
     ]:
         t = call(tool, args)
-        open(p(fn), 'w').write(t if isinstance(t, str) else json.dumps(t))
+        out = t if isinstance(t, str) else json.dumps(t)
+        if out.strip():
+            open(p(fn), 'w').write(out)
+        else:
+            print(f"[warn] keeping previous {fn} (empty response from {tool})", file=sys.stderr)
 
 def txt(fn):
     fp = p(fn)
