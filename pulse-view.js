@@ -1,112 +1,292 @@
-window.renderPulse = function renderPulse() {
-  const root = document.querySelector('#tab-pulse');
-  const block = D.blocks.find(b=>b.isCurrent);
-  const length = Math.max(1,Math.floor(daysBetween('2026-07-20',D.asof)/7)+1);
-  const history = pulseData(length);
-  const current = history.at(-1);
-  const plan = D.weeks.find(w=>w.start===current.start);
-  const sum = (rows,fn)=>rows.reduce((s,r)=>s+fn(r),0);
-  const avg = (rows,fn)=>rows.length ? sum(rows,fn)/rows.length : null;
-  const mi = n=>n==null?'—':n.toFixed(1);
-  const pace = minutes=>{
-    if(!minutes) return '—';
-    const s=Math.round(minutes*60);
-    return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+// Pulse is calculated in the browser from the same snapshot as Weeks.
+window.renderPulse = function renderPulse(){
+  const root = document.getElementById('tab-pulse');
+  const find = s => root.querySelector(s);
+  const sessions = pulseSessions(D);
+  const {easy,mp} = pulseAnalysis(D);
+  const icons = {
+    flag:'M5 21V4c5-5 9 4 15 0v10c-6 4-10-5-15 0',
+    arrow:'M5 12h14m-6-6 6 6-6 6',
+    prev:'m14 6-6 6 6 6',next:'m10 6 6 6-6 6',
+    down:'m6 9 6 6 6-6',close:'M6 6l12 12M6 18 18 6',
+    route:'M6 10a3 3 0 1 1 0-6 3 3 0 0 1 0 6m3-3h8a2.5 2.5 0 0 1 0 5H7a2.5 2.5 0 0 0 0 5h8m3 3a3 3 0 1 1 0-6 3 3 0 0 1 0 6',
+    shoe:'M2 18h20M3 14l1-8 5-2q2 6 11 8 2 0 2 3H3zM11 8l-2 2m5-1-2 2',
+    heart:'M20 13q-2 3-8 8l-7-6Q0 10 3 6q4-5 9 0 5-5 9 0 2 3 0 6M4 12h4l2-3 3 6 2-3h5',
+    sleep:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12zM17 3v6m-3-3h6',
+    watch:'M7 6l1-4h8l1 4M7 18l1 4h8l1-4M5 12a7 7 0 1 1 14 0 7 7 0 1 1-14 0m7-4v4l2 1',
+    trend:'M2 17l7-8 4 4 8-9m-6 0h6v6',
+    bolt:'M14 2 4 14h7l-1 8 10-12h-7z',
+    info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18m0-10v5m0-9v.3'
   };
-  const date = d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-  const safe = str=>String(str).replaceAll('&','&amp;').replaceAll('<','&lt;');
-  const stats = (items,cols=5)=>`<div class="p-stats" style="--cols:${cols}">${items.map(([label,value,unit,note])=>
-    `<div><small>${label}</small><strong>${value??'—'} <em>${value==null||value==='—'?'':unit}</em></strong><small>${note}</small></div>`).join('')}</div>`;
-  const goal = plan && sum(plan.days,d=>d.mi||0);
-  const previous = history.slice(-5,-1);
-  const runWeeks = history.filter(w=>w.start>=block.start);
-  const left = daysBetween(D.asof,RACE_DATE);
-  const progress = Math.max(0,Math.min(1,daysBetween(block.start,D.asof)/daysBetween(block.start,RACE_DATE)));
-  const race = D.weeks.at(-1);
-  const ranges = [...new Set([4,8,12,length].filter(n=>n<=length))];
-  root.innerHTML = `<div class="p-box p-hero">
-    <div class="p-head"><div><span class="p-sub">MARATHON BUILD &nbsp; / &nbsp; VENTURA 2027</span>
-    <h1>Road to 2:46:40</h1></div><aside>${left>0?left+' days to race day':left===0?'Race day':'Race date passed'}<small>Ventura Marathon · Feb 21</small></aside></div>
-    <div class="p-track">${D.weeks.map(w=>`<span title="Week ${w.n} · ${w.phase}" style="background:${w===plan?'#f4bc49':w===race?'#7acb91':w.start<current.start?'#58adff':'#393a3c'}"></span>`).join('')}<b style="left:${Math.max(5,Math.min(95,progress*100))}%">${plan?'W'+plan.n:'Finish'}</b></div>
-    <div class="p-months"><span>Dec 7</span><span>Dec 28</span><span>Jan 18</span><span>Feb 8</span><span>Feb 21</span></div>
-    ${stats([['Goal pace','6:21','/mi','2:46:40 finish'],['Boston standard','2:55:00','','8:20 target buffer'],['Race-pace miles',mi(block.lrMpTotal),'mi','of 53 in long runs'],['Longest run',mi(Math.max(0,...runWeeks.map(w=>w.longest||0))),'mi','Ventura build']],4)}
-  </div>
-  <h2>Comeback · Ventura build</h2>
-  <p class="p-sub" style="margin:-4px 0 10px">Key workout · 22 miles with 14 at marathon pace. Aim for 7 at 6:27, then 7 at 6:21, averaging ≤166 bpm.</p>
-  ${stats([['Pre-break volume',mi(D.blocks[1].avgWkMi),'mi/wk','CIM block'],['Since Dec 7',mi(block.totalMi),'mi',block.runs+' runs'],['This week',mi(current.miles),'mi',goal?'of '+mi(goal)+' mi planned':'Through '+date(D.asof)],['Long runs',block.longCount,'','13 mi or more']],4)}
-  ${stats([['Last week',mi(previous.at(-1)?.miles),'mi',previous.at(-1)?.count+' runs'],['Week before',mi(previous.at(-2)?.miles),'mi',previous.at(-2)?.count+' runs'],['4-week average',mi(avg(previous,w=>w.miles)),'mi/wk','Completed weeks'],['Easy pace',pace(block.avgEasyPace/60),'/mi','Grade adjusted · Ventura'],['Easy heart rate',block.avgEasyHr||null,'bpm','Ventura build'],['Average long run',mi(block.avgLongMi),'mi','Ventura build'],['Aerobic cost',block.beatsPerMi||null,'beats/mi','Easy runs · Ventura'],['Time running',mi(block.totalHrs),'h','Ventura build']])}
-  <div class="p-head p-filter"><h2>Trends</h2><div>${ranges.map(n=>`<button data-range="${n}">${n===length?'All':n+' wk'}</button>`).join('')}</div></div>
-  <div id="p-results"></div>`;
+  const icon = name=>`<svg class="px-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+  const heading = (name,label)=>`<h2>${icon(name)}${label}</h2>`;
+  const clock = sec=>fmtPace(Math.round(sec));
+  const units = n=>Math.round(n*100)/100;
+  const readable = text=>esc(planEnglish(text));
+  const cur = Math.max(0,D.weeks.findLastIndex(w=>w.start<=D.asof));
+  let goal=10000;
+  try { goal=Number(localStorage.venturaGoal)||goal; } catch {}
+  const next = sessions.next;
+  const dayLabel = d=>fmtDOW(d)+', '+fmtMD(d);
+  const pill = (key,label)=>`<button class="px-help" data-info="${key}" aria-label="${label}">${icon('info')}</button>`;
+  const daysLeft = daysBetween(D.asof,RACE_DATE);
+  const hero = `<header class="px-hero">
+    <div class="px-overline">${icon('flag')} February 21, 2027 <i></i> Ventura, CA</div>
+    <h1>Ventura Marathon</h1>
+    <div class="px-goals">
+      <div><span>Goal time</span><b id="px-goal">${fmtTime(goal)}</b></div>
+      <div><span>Goal pace</span><b><span id="px-pace">${clock(goal/26.21875)}</span><small> /mi</small></b></div>
+      <div><span>${daysLeft>=0?'Race day':'Since race day'}</span><b>${daysLeft===0?'Today':Math.abs(daysLeft)+'<small> days'+(daysLeft>0?' left':'')+'</small>'}</b></div>
+    </div>
+    <button class="px-race" aria-label="Race plan">Race plan ${icon('arrow')}</button>
+  </header>`;
 
-  function show(n){
-    root.querySelectorAll('[data-range]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.range)===n));
-    const weeks=history.slice(-n), runs=weeks.flatMap(w=>w.runs);
-    const splits=runs.flatMap(r=>r.splits);
-    const cadence=splits.filter(s=>s[4]>0);
-    const spm=sum(cadence,s=>s[4]*s[0]*s[1])/sum(cadence,s=>s[0]*s[1]);
-    const quality=runs.filter(r=>r.type==='quality'||r.type==='long').reverse();
-    // With constant pace within each lap, a fastest interval starts or
-    // ends on a lap boundary. Ignore sessions with incomplete lap coverage.
-    const tracks=runs.map(r=>{
-      const points=[{x:0,t:0}];
-      for(const [mi,sec] of r.splits){
-        if(!(mi>0 && sec>0)) continue;
-        const prev=points.at(-1);
-        points.push({x:prev.x+mi,t:prev.t+mi*sec});
+  // Draw the prescribed workout, not an invented terrain or heart-rate trace.
+  function profile(day){
+    const steps=sessions.steps(day);
+    if(!steps.length) return '';
+    const total=steps.reduce((n,s)=>n+s.weight,0);
+    let start=0, line='';
+    const ticks=[];
+    steps.forEach((s,i)=>{
+      const end=start+s.weight*600/total;
+      const y=88-68*s.level;
+      const radius=Math.min(12,(end-start)*.25);
+      if(!i) line='M0 '+y;
+      else {
+        const prev=88-68*steps[i-1].level;
+        line+=' C'+start+' '+prev+' '+start+' '+y+' '+(start+radius)+' '+y;
       }
-      const end=points.at(-1);
-      if(Math.abs(end.x-r.miles)>.02*r.miles || Math.abs(end.t-r.minutes*60)>r.minutes*1.8) return null;
-      function at(x){
-        if(x<=0) return 0;
-        const i=points.findIndex(p=>p.x>=x);
-        if(i<0) return end.t;
-        const a=points[i-1], b=points[i];
-        return a.t+(x-a.x)*(b.t-a.t)/(b.x-a.x);
-      }
-      return {points,at,end,date:r.date};
-    }).filter(Boolean);
-    const efforts=[5,10,21.0975].map(km=>{
-      const d=km/1.609344;
-      let fastest=Infinity,when;
-      for(const {points,at,end,date} of tracks){
-        for(const {x} of points){
-          for(const start of [x,x-d]){
-            if(start<0 || start+d>end.x+1e-7) continue;
-            const seconds=at(start+d)-at(start);
-            if(seconds<fastest){ fastest=seconds; when=date; }
-          }
-        }
-      }
-      return ['Best '+(km>20?'half marathon':km+'K')+' · est.',when?pace(fastest/60/d):null,'/mi',when?pace(fastest/60)+' · '+date(when):'No complete splits'];
+      const nextRadius=Math.min(12,((steps[i+1]?.weight||0)*600/total)*.25);
+      line+=' H'+(end-nextRadius);
+      if(steps.length<=6 || s.level===1)
+        ticks.push(`<span style="left:${(start+end)/12}%" class="${s.level===1?'px-work':''}">${s.label}</span>`);
+      start=end;
     });
-    const miles=sum(runs,r=>r.miles);
-    const training=`<h2>Training and progress</h2>${stats([...efforts,
-      ['Average cadence',Math.round(spm)||null,'spm','Timed splits with cadence'],
-      ['Quality sessions',runs.filter(r=>r.type==='quality').length,'','Excludes long runs'],
-      ['Running time',mi(sum(weeks,w=>w.minutes)/60),'h',runs.length+' runs'],
-      ['Elevation gain',Math.round(sum(runs,r=>r.gain||0)).toLocaleString('en-US'),'ft','Recorded climbs'],
-      ['Total distance',mi(miles),'mi',n+' weeks incl. this week']])}`;
-    const html=pulseCharts(weeks);
-    const results=root.querySelector('#p-results');
-    results.innerHTML=`<div class="p-sub" style="margin-bottom:10px">${date(weeks[0].start)} – ${date(D.asof)} · COROS · Load through ${date(history.filter(w=>w.loadDate).at(-1)?.loadDate || D.asof)}</div>
-      ${html}
-      <h2>Quality sessions and long runs</h2>
-      <div class="p-box p-table"><table><thead><tr><th>Date</th><th>Session</th><th>Miles</th><th>Pace /mi</th><th>Avg HR</th><th>Peak HR</th><th>Gain (ft)</th></tr></thead>
-      <tbody>${quality.map(r=>`<tr><td>${date(r.date)}</td><td>${safe(r.name)}</td><td>${r.miles.toFixed(2)}</td><td>${pace(r.pace)}</td><td>${r.hr??'—'}</td><td>${Math.max(0,...r.splits.map(s=>s[3]))||'—'}</td><td>${r.gain??'—'}</td></tr>`).join('')||'<tr><td colspan="7">No qualifying sessions in this period.</td></tr>'}</tbody></table></div>
-      ${pulseRecovery(weeks)}
-      <h2>Volume and balance</h2><div class="p-balance">
-      <div class="p-box"><strong>Running by month</strong>${[...new Set(weeks.flatMap(w=>w.runs).map(r=>r.date.slice(0,7)))].map(month=>{
-        const total=sum(runs.filter(r=>r.date.startsWith(month)),r=>r.miles);
-        return `<div style="margin-top:10px">${new Date(month+'-01').toLocaleDateString('en-US',{month:'long',timeZone:'UTC'})} · ${mi(total)} mi</div><div class="p-bar"><i style="width:${100*total/(miles||1)}%"></i></div>`;
-      }).join('')}</div><div class="p-box"><strong>Training mix by distance</strong>${['easy','long','quality'].map((type,i)=>{
-        const total=sum(runs.filter(r=>r.type===type),r=>r.miles);
-        const pct=Math.round(100*total/(miles||1));
-        return `<div style="margin-top:10px">${type[0].toUpperCase()+type.slice(1)} · ${mi(total)} mi · ${pct}%</div><div class="p-bar">${'<i></i>'.repeat(i)}<i style="width:${pct}%"></i></div>`;
-      }).join('')}</div></div>
-      <details><summary>How the metrics are calculated</summary>
-      Weeks start Monday. Runs of at least 13 miles count as long. Workout names identify quality sessions among shorter runs. All remaining runs are grouped as easy. Heart-rate bands use split averages. Peak HR is the highest recorded split maximum. Best efforts are estimates from contiguous recorded laps assuming constant pace within each lap. Runs with lap totals differing by over 2% in distance or 3% in time are excluded. Ventura easy metrics use runs of at least 3 miles averaging 120–150 bpm. Race-pace mileage counts splits of 0.4 mi or longer at 6:32/mi or faster, grade adjusted, in long runs with at least 1.5 qualifying miles. Load includes all sports and excludes interpolated readings. Monthly bars show shares of the selected distance.</details>`;
-    results.querySelector('#pulse-training').innerHTML=training;
+    return `<div class="px-profile" role="img" aria-label="${steps.map(s=>s.name+' '+s.label+', '+s.target).join('. ')}">
+      <svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="px-sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffaf73" stop-opacity=".39"/><stop offset="1" stop-color="#ffaf73" stop-opacity=".02"/></linearGradient></defs>
+        <path d="${line}V100H0Z" fill="url(#px-sun)"/>
+        <path d="${line}" fill="none" stroke="#ffb284" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      </svg>${ticks.join('')}</div>`;
   }
-  root.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>show(Number(b.dataset.range)));
-  show(length);
+  function workout(){
+    if(!next) return `<div class="px-row">${heading('flag','Race week')}</div><h3>End of the plan</h3><p>See how your runs compared with your goal below.</p>`;
+    const isLong=next.kind==='long';
+    const title=next.kind==='race'?'Marathon':isLong?'Long run':'Intervals';
+    const instruction=next.kind==='race'?'Ojai to Ventura':planEnglish(next.title).split(' · ')[1] || planEnglish(next.title);
+    const caps=Array.from(next.detail.matchAll(/HR <= (\d+)/g),m=>m[1]);
+    const cap=caps.length===1?caps[0]:null;
+    const limits=next.kind==='race'?'Stay at or below 164 bpm early, then aim for 162–166 bpm on the bike path. ':
+      caps.length===2?'Keep the first seven fast miles at or below 165 bpm and the next seven at or below 166. ':
+      cap?'Keep your heart rate at or below <strong>'+cap+' bpm</strong>. ':'';
+    const fuel=next.detail.match(/(\d+(?:–\d+)?) g\/h/i)?.[1];
+    const steps=profile(next);
+    return `<div class="px-row">${heading('bolt','Next key workout')}<span class="px-date">${dayLabel(next.date)}</span></div>
+      <div class="px-session"><b>${next.mi} mi</b> ${title}</div>
+      <p>${esc(instruction)}</p>
+      ${steps || `<p class="px-plain">${readable(next.detail)}</p>`}
+      <div class="px-note">${limits}${fuel?'Aim for <strong>'+fuel+' g</strong> of carbs per hour.':next.kind==='quality'?'Recover with an easy jog between repeats.':''}</div>
+      <button class="px-link" data-info="session">View workout plan ${icon('arrow')}</button>`;
+  }
+
+  function changeCards(){
+    const latest=mp.latest;
+    const diff=latest && latest.hr-166;
+    const direction=easy.delta>0?'slower':easy.delta<0?'faster':'unchanged';
+    const count=easy.points.filter(p=>Math.sign(p.delta)===Math.sign(easy.delta)).length;
+    return `<article class="px-card px-easy">
+        <div class="px-row">${heading('trend','Easy pace at the same effort')}${pill('easy','How easy runs are compared')}</div>
+        <h3>${easy.delta===null?'More runs needed':easy.delta===0?'Steady pace':'<b>'+Math.abs(easy.delta)+' sec</b> '+direction+' per mile'}</h3>
+        <p>${easy.delta===null?easy.summary:easy.delta===0?'The middle pace change was zero after adjusting for hills.':`${count} of ${easy.n} matched easy efforts were ${direction} at the same heart rate, after adjusting for hills.`}</p>
+        <div class="px-legend"><span>Last 28 days</span><span>Previous 28 days</span></div>
+        <div id="px-easy-chart"></div>
+        <div class="px-insight">${easy.delta>0?'For easy runs, follow your planned heart rate even if that means slowing down. Try the same route again to check the change.':easy.delta==null?'Run a familiar route at an easy effort with heart rate recorded.':'Keep the same easy effort on a familiar route and check whether the pace holds.'}</div>
+      </article>
+      <article class="px-card px-mp">
+        <div class="px-row">${heading('heart','Heart rate near race pace')}${pill('mp','How fast stretches are selected')}</div>
+        <h3>${latest?`<b>${latest.hr} bpm</b> ${diff===0?'on race target':Math.abs(diff)+(diff>0?' above':' below')+' race target'}`:'Waiting for a longer effort'}</h3>
+        <p>${latest?`On ${fmtMD(latest.date)}, your ${latest.mi} fast miles averaged ${clock(latest.pace)}/mi after adjusting for hills.`:mp.summary}</p>
+        <div class="px-legend"><span>Fast stretches</span><span>Race target · 166 bpm</span></div>
+        <div id="px-mp-chart"></div>
+        <div class="px-insight">${latest&&mp.best.under?`Your longest stretch at or below 166 bpm was <strong>${mp.best.under} mi</strong> on ${fmtMD(mp.best.date)}. `:''}${latest&&diff>0?'For your next fast stretch, ease off early if your heart rate climbs past the workout target.':'Compare how long you can stay within the limit as the fast stretches get longer.'}</div>
+      </article>`;
+  }
+
+  root.innerHTML=`${hero}
+    <div class="px-pair px-week">
+      <article class="px-card">
+        <div class="px-row px-week-title">${heading('route','Weekly mileage')}
+          <div class="px-switch"><button aria-label="Previous week">${icon('prev')}</button><span aria-live="polite"></span><button aria-label="Next week">${icon('next')}</button></div>
+        </div>
+        <div id="px-week-chart"></div>
+      </article>
+      <article class="px-card px-next">${workout()}</article>
+    </div>
+    <div class="px-section"><h2>How your running is changing</h2><span>Through ${fmtMD(D.asof)}</span></div>
+    <div class="px-pair">${changeCards()}</div>
+    ${sessions.key.length?`<article class="px-card px-review">
+      <div class="px-row">${heading('watch','Workout review')}<div class="px-choice">
+        <select aria-label="Choose a workout">${sessions.key.map((r,i)=>`<option value="${i}">${fmtMD(r.date)} · ${units(r.mi)} mi · ${esc(r.name)}</option>`).join('')}</select>
+        <span></span>${icon('down')}
+      </div></div><div id="px-review-content"></div></article>`:''}
+    <article class="px-card px-rest"><div class="px-row">${heading('sleep','Sleep and recovery')}${pill('rest','How recovery trends are calculated')}</div>
+      <p>Your last seven nights compared with the previous four weeks.</p>
+      ${pulseRecovery(D)}</article>
+    <article class="px-card" id="px-history"></article>
+    <dialog class="px-dialog"><div class="px-row"><h2 id="px-topic"></h2><button class="px-close" aria-label="Close">${icon('close')}</button></div><div class="px-dialog-body"></div></dialog>`;
+  pulseHistory(find('#px-history'),D);
+  find('.px-race').onclick=()=>setTab('ventura');
+  const picker=find('.px-switch');
+  function drawWeek(index){
+    const w=D.weeks[index], end=w.days.at(-1).date;
+    picker.querySelector('span').textContent=fmtMD(w.start)+' – '+(w.start.slice(0,7)===end.slice(0,7)?Number(end.slice(-2)):fmtMD(end));
+    picker.firstElementChild.disabled=index===0;
+    picker.lastElementChild.disabled=index===D.weeks.length-1;
+    picker.firstElementChild.onclick=()=>drawWeek(index-1);
+    picker.lastElementChild.onclick=()=>drawWeek(index+1);
+    pulseWeekChart(find('#px-week-chart'),D,w);
+  }
+  drawWeek(cur);
+
+  function trend(el,points,paired){
+    if(!points.length) return;
+    const format=paired?clock:v=>v;
+    const all=paired?points.flatMap(p=>[p.pace,p.priorPace]):[166,...points.map(p=>p.hr)];
+    const min=Math.min(...all),max=Math.max(...all);
+    const step=paired?Math.max(15,Math.ceil((max-min)/45)*15):Math.max(3,Math.ceil((max-min)/3));
+    const low=Math.floor(min/step)*step, high=low+step*4;
+    const y=v=>100*(paired?v-low:high-v)/(high-low);
+    const x=i=>100*(i+.5)/points.length;
+    const dots=points.map((p,i)=>[x(i),y(paired?p.pace:p.hr)]);
+    const line=dots.reduce((s,[a,b],i)=>{
+      if(!i) return 'M'+a+' '+b;
+      const [pa,pb]=dots[i-1],mid=(pa+a)/2;
+      return s+' C'+mid+' '+pb+' '+mid+' '+b+' '+a+' '+b;
+    },'');
+    const grid=Array.from({length:5},(_,i)=>low+i*step).map(v=>
+      `<div class="px-grid" style="top:${y(v)}%"><span>${format(v)}</span></div>`).join('');
+    const label=p=>paired?`${fmtMD(p.date)} · ${clock(p.pace)}/mi vs ${clock(p.priorPace)}/mi on ${fmtMD(p.priorDate)} · ${p.hr} bpm`
+      :`${fmtMD(p.date)} · ${p.mi} mi at ${clock(p.pace)}/mi · ${p.hr} bpm`;
+    const draw=paired?'':`<svg preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><linearGradient id="px-rose" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line}V100H${x(0)}Z" fill="url(#px-rose)"/>
+      <path d="${line}" stroke="currentColor" stroke-width="2.3" fill="none" vector-effect="non-scaling-stroke"/>
+      <path d="M0 ${y(166)}H100" stroke="#c0c9d3" stroke-width="1.3" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
+      </svg>`;
+    const ticks=new Set([0,Math.floor(points.length/2),points.length-1]);
+    el.innerHTML=`<div class="px-plot">${grid}${draw}
+      ${points.map((p,i)=>{
+        const top=dots[i][1],other=paired?y(p.priorPace):0;
+        return `<button aria-label="${label(p)}" style="width:${100/points.length}%">
+          ${paired?`<i class="px-thread" style="top:${Math.min(top,other)}%;height:${Math.abs(top-other)}%"></i>
+          <i class="px-dot older" style="top:${other}%"></i>`:''}
+          <i class="px-dot" style="top:${top}%"></i>
+          ${ticks.has(i)?`<span>${fmtMD(p.date)}</span>`:''}
+        </button>`;
+      }).join('')}</div><div class="px-readout"></div>`;
+    const buttons=Array.from(el.querySelectorAll('button'));
+    function highlight(i){
+      buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
+      el.lastElementChild.textContent=label(points[i]);
+    }
+    buttons.forEach((b,i)=>{
+      b.onfocus=b.onclick=()=>highlight(i);
+      b.onpointerenter=e=>{if(e.pointerType==='mouse')highlight(i)};
+      b.onkeydown=e=>{
+        if(['ArrowLeft','ArrowRight'].includes(e.key)){
+          e.preventDefault();
+          buttons[i+(e.key==='ArrowLeft'?-1:1)]?.focus();
+        }
+      };
+    });
+    highlight(points.length-1);
+  }
+  trend(find('#px-easy-chart'),easy.points,true);
+  trend(find('#px-mp-chart'),mp.points,false);
+
+  const table = (headers,rows)=>`<div class="px-scroll"><table><thead><tr>${headers.map(h=>'<th>'+h+'</th>').join('')}</tr></thead>
+    <tbody>${rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
+  let selected;
+  function review(r){
+    selected=r;
+    const check=sessions.compare(r);
+    const day=sessions.byDate.get(r.date);
+    const effort=mp.points.filter(p=>p.date===r.date);
+    const primary=check?.work || (effort.length?effort:null);
+    const rows=primary||r.splits;
+    const all=!primary;
+    const hit=check?.hit, count=rows.length;
+    let note='';
+    const monitored=check && check.cap && check.work.every(s=>s[2]>0);
+    if(check){
+      note=`${hit} of ${count} repeats hit the planned pace of ${clock(check.fast)}–${clock(check.slow)}/mi.`;
+      if(monitored && !check.over) note+=' All repeats were within the planned heart rate limit.';
+      if(monitored && check.over) note+=` ${check.over===count?'Every repeat':check.over+' of '+count+' repeats'} averaged above the ${check.cap} bpm limit.`;
+      if(monitored && check.over) note+=' Start the next set at the slower end of its target range.';
+    } else if(effort.length){
+      const longest=effort.reduce((a,b)=>a.mi>b.mi?a:b);
+      note=`In the longest fast stretch, you held ${longest.under} of ${longest.mi} miles in a row at or below the 166 bpm race target.`;
+      if(longest.drift!=null) note+=' Heart rate '+(longest.drift?'was '+Math.abs(longest.drift)+' bpm '+(longest.drift>0?'higher':'lower'):'was steady')+' in the second half.';
+    } else if(day && ['long','quality'].includes(day.kind)) note='Planned workout · '+readable(day.title);
+    else note='Review the recorded laps to see how your pace and heart rate changed.';
+    const title=check ? check.work.length+' repeats' : day?.kind==='quality'?'Intervals':r.mi>=12?'Long run':'Workout';
+    find('.px-choice span').textContent=fmtMD(r.date)+' · '+units(r.mi)+' mi';
+    const laps=(check||all);
+    const head=laps?[check?'Repeat':'Lap','Miles','Pace /mi','Heart rate']:['Miles','Adjusted /mi','Avg bpm','Within limit'];
+    const view=rows.slice(0,5).map((s,i)=>laps?[
+      i+1,s[0].toFixed(2),clock(s[1]),s[2]?`<span class="${monitored&&s[2]>check.cap?'px-over':''}">${s[2]} bpm</span>`:'—'
+    ]:[s.startMi+'–'+s.endMi,clock(s.pace),s.hr,s.under+' mi']);
+    find('#px-review-content').innerHTML=`
+      <div><h3>${title} <span>· ${fmtTime(r.secs)}</span></h3>
+        <p>${note}</p>
+        <button class="px-link" data-info="laps">View all laps (${r.splits.length}) ${icon('arrow')}</button></div>
+      <div>${table(head,view)}${count>5?'<small>First five shown</small>':''}</div>`;
+  }
+  if(sessions.key.length){
+    const choice=find('.px-choice select');
+    choice.onchange=()=>review(sessions.key[choice.selectedIndex]);
+    review(sessions.key[0]);
+  }
+  const dialog=find('dialog');
+  dialog.setAttribute('aria-labelledby','px-topic');
+  find('.px-close').onclick=()=>dialog.close();
+  dialog.onclick=e=>{if(e.target===dialog) {
+    const box=dialog.getBoundingClientRect();
+    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close();
+  }};
+  function open(title,body){
+    find('#px-topic').textContent=title;
+    find('.px-dialog-body').innerHTML=body;
+    dialog.showModal();
+    dialog.scrollTop=0;
+  }
+  root.addEventListener('click',e=>{
+    switch(e.target.closest('[data-info]')?.dataset.info){
+      case 'easy':
+        open('Comparing easy runs',`<p>We paired days from ${fmtMD(easy.start)}–${fmtMD(D.asof)} with days in the previous four weeks. The laps we compare have the same average heart rate, between 136 and 144 beats per minute. If several laps match, we take the middle pace. Each day counts once.</p>
+          <p>We use laps of at least 0.8 miles from runs of 3.5 to just under 12 miles averaging up to 148 bpm. We leave out sustained fast efforts. Pace estimates account for hills. Heat, weather and fatigue can still affect the comparison.</p>
+          <p>The headline takes the middle change across at least five pairs, so a single unusually slow run has less influence.</p>
+          ${table(['Recent','Pace','Earlier','Pace','Bpm'],easy.points.map(p=>[fmtMD(p.date),clock(p.pace),fmtMD(p.priorDate),clock(p.priorPace),p.hr]))}`);break;
+      case 'mp':
+        open('Effort near race pace',`<p>On runs of 12 miles or more, we look for stretches of at least 3 miles averaging 6:35/mi or faster after adjusting for hills. Laps shorter than 0.4 miles or slower than 6:45/mi break a stretch.</p>
+          <p>Each dot is a stretch in date order. The 166 bpm target comes from the race plan. Individual workouts may have a lower limit. “Within limit” is the longest continuous distance averaging 6:35/mi or faster with each lap at or below 166 beats per minute. Your current race goal is ${find('#px-pace').textContent} per mile.</p>
+          ${table(['Date','Miles','Pace','Bpm','Within limit'],mp.points.slice().reverse().map(p=>[fmtMD(p.date),p.mi,clock(p.pace),p.hr,p.under+' mi']))}`);break;
+      case 'rest':
+        open('Reading your recovery trends',`<p>Each line shows the last 35 nights. The large number is the middle reading from the last seven nights. The dashed line shows the middle reading from the 28 nights before that.</p>
+        <p>Overnight heart rate is your average beats per minute while asleep. Heart rate variability (HRV) measures how much the time between beats changes, in milliseconds.</p>
+        <p>Watch for changes that last several nights. If your sleeping heart rate rises while variability falls, check how you feel before a hard session. A single reading cannot tell you how well you recovered.</p>
+        <p>Gaps are missing nights. Comparisons need at least four recent nights and 14 earlier nights.</p>`);break;
+      case 'session':{
+        const phases=sessions.steps(next);
+        open(dayLabel(next.date)+' · '+next.mi+' miles',`
+          <p>${readable(next.detail)}</p>${phases.length?table(['Stage',next.kind==='quality'?'Work or rest':'Distance','Pace'],phases.map(s=>[s.name,s.label,s.target])):''}
+          <p>${next.kind==='quality'?'Repeats shown between your warm-up and cool-down. ':''}From your Ventura training plan.</p>`); break;
+      }
+      case 'laps':
+        open(fmtMD(selected.date)+' · '+selected.mi+' miles',`<p>${esc(selected.name)} · ${fmtTime(selected.secs)} · ${clock(selected.pace)}/mi</p>
+          ${table(['Lap','Miles','Pace','Bpm','Uphill'],selected.splits.map((s,i)=>[i+1,s[0].toFixed(2),clock(s[1]),s[2]||'—',s[5]+' ft']))}
+          <p>Pace is time per mile. Heart rate is the lap average in beats per minute.</p>`);break;
+    }
+  });
 };

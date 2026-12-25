@@ -1,88 +1,123 @@
-// Sleep HR and HRV are distinct from daytime resting HR and stress.
-window.pulseRecovery = function pulseRecovery(weeks) {
-  if (!weeks.length) return '';
-  const mean = values => {
-    const good = values.filter(n => Number.isFinite(n) && n > 0);
-    return good.length ? Math.round(good.reduce((a,b) => a+b,0) / good.length) : null;
-  };
-  const summarize = (start, end) => {
-    const nights = D.sleep.filter(s => s.date >= start && s.date <= end);
+// Anchor both windows to the COROS snapshot, including unrecorded calendar nights.
+window.pulseRecovery = function pulseRecovery(D = {}) {
+  const end = Date.parse(D.asof);
+  if (!Number.isFinite(end)) return '<p>Recovery dates unavailable.</p>';
+  const calendar = Array.from({length:35}, (_,i) => {
+    const day = new Date(end - (34-i)*86400000);
     return {
-      heart: mean(nights.map(s => s.hrAvg)),
-      score: mean(nights.map(s => s.score)),
-      sleep: mean(nights.map(s => s.mins)),
-      hrv: mean(D.hrv.filter(([d]) => d >= start && d <= end).map(row => row[1])),
-      low: mean(nights.map(s => s.hrMin))
+      iso:day.toISOString().slice(0,10),
+      label:day.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})
     };
-  };
-  const data = weeks.map(w => ({...w, ...summarize(w.start, w.end)}));
-  const latest = data.at(-1);
-  const overall = summarize(data[0].start, latest.end);
-  const stats = [
-    ['heart', 'Sleeping HR', 'bpm'], ['score', 'Sleep score', '/ 100'],
-    ['sleep', 'Sleep per night', ''], ['hrv', 'Overnight HRV', 'ms'],
-    ['low', 'Nightly low HR', 'bpm']
-  ].map(([key, name, unit]) => {
-    const format = n => n == null ? '—' : key === 'sleep' ? Math.floor(n/60)+'h '+n%60+'m' : n;
-    return `<div><span>${name}</span><strong>${format(latest[key])} <small>${latest[key] == null ? '' : unit}</small></strong><span>Period avg · ${format(overall[key])}</span></div>`;
-  }).join('');
-
-  function chart(title, caption, bars, line, color, unit) {
-    const width = line && bars ? 245 : 275;
-    const step = width / data.length;
-    const x = i => 29 + step * (i + .5);
-    const values = data.map(w => w[line || bars]);
-    const valid = values.filter(Number.isFinite);
-    const maxLoad = Math.ceil(Math.max(1, ...data.map(w => w.load || 0))/40)*40;
-    const floor = line ? Math.max(0,Math.floor((Math.min(...valid)-2)/5)*5) : 0;
-    const ceil = line ? floor + 4*Math.ceil((Math.max(...valid)+2-floor)/4) :
-      240 * Math.ceil(Math.max(480,...valid)/240);
-    const y = v => 138 - 120*(v-floor)/(ceil-floor);
-    const loadY = v => 138 - 120*v/maxLoad;
-    let grid = '', rects = '', dots = '', labels = '', path = '';
-    for (let k=0;k<=4;k++) {
-      const level = 138-30*k;
-      const tick = floor+(ceil-floor)*k/4;
-      grid += `<path d="M29 ${level}h${width}" stroke="#343537"/><text x="23" y="${level+3}" text-anchor="end">${line ? tick : tick/60+'h'}</text>`;
-      if (bars === 'load') grid += `<text x="281" y="${level+3}">${maxLoad*k/4}</text>`;
-    }
-    const interval = Math.max(1, Math.ceil((data.length-1)/4));
-    data.forEach((w,i) => {
-      const v = values[i], cx = x(i);
-      if ((data.length-1-i)%interval===0) labels += `<text x="${cx}" y="155" text-anchor="middle">${w.label}</text>`;
-      if (bars && w[bars] != null) {
-        const top = bars === 'load' ? loadY(w.load) : y(w.sleep);
-        const tip = bars === 'load' ? w.loadDate+' · short-term load '+w.load : w.label+' · '+Math.floor(w.sleep/60)+'h '+w.sleep%60+'m per night';
-        rects += `<rect x="${cx-step*.41}" y="${top}" width="${step*.82}" height="${138-top}" rx="1.5" fill="${bars === 'load' ? '#92918b' : color}"><title>${tip}</title></rect>`;
-      }
-      if (line && v != null) {
-        path += (i && values[i-1] != null ? 'L' : 'M') + cx+' '+y(v);
-        dots += `<circle cx="${cx}" cy="${y(v)}" r="2" stroke="transparent" stroke-width="9" fill="${color}"><title>${w.label} · ${v} ${unit}</title></circle>`;
-      }
-    });
-    const reference = bars === 'sleep' ? `<path d="M29 ${y(480)}h${width}" stroke="#ffdc92" stroke-dasharray="3 3"/>` : '';
-    const graphic = valid.length ? `<svg viewBox="0 0 320 165" role="img" aria-label="${title}, weekly from ${data[0].label} through ${latest.label}">${grid}${rects}${reference}<path d="${path}" stroke="${color}" stroke-width="2" fill="none"/>${dots}${labels}</svg>` : '<p>No readings for this period</p>';
-    return `<div><b>${title}</b><span>${caption}</span>${graphic}</div>`;
+  });
+  function median(values, minimum) {
+    const sorted = values.filter(Number.isFinite).sort((a,b)=>a-b);
+    const mid = sorted.length/2;
+    return sorted.length >= minimum ? (sorted[Math.floor(mid)]+sorted[Math.ceil(mid)-1])/2 : null;
   }
+
+  // Shape-preserving cubic interpolation. Split the trace at every missing night.
+  function sparkline(id, title, values, baseline, format) {
+    const recorded = values.filter(Number.isFinite);
+    if (!recorded.length) return '<div class="pr35-empty">No recorded nights</div>';
+    const min = Math.min(...recorded), max = Math.max(...recorded);
+    const y = value => max === min ? 40 : 70 - (value-min)*60/(max-min);
+    const groups = [];
+    const points = [];
+    let targets = '', readings = '';
+    values.forEach((value,i)=>{
+      const label = calendar[i].label + ' · ' + (value == null ? 'No reading' : format(value));
+      readings += '<li>'+label+'</li>';
+      targets += `<rect x="${i*10}" width="10" height="80" fill="transparent"><title>${label}</title></rect>`;
+      if (value == null) return;
+      if (values[i-1] == null) groups.push([]);
+      const p = {x:i*10+5,y:y(value)};
+      groups.at(-1).push(p);
+      points.push(p);
+    });
+    const paths = groups.map(group=>{
+      const first = group[0], last = group.at(-1);
+      if (group.length === 1) return `<circle cx="${first.x}" cy="${first.y}" r="2" fill="currentColor"/>`;
+      const slopes = group.map((p,i)=>{
+        if (!i || i === group.length-1) return 0;
+        const a = p.y-group[i-1].y, b = group[i+1].y-p.y;
+        return a*b <= 0 ? 0 : 2*a*b/(a+b);
+      });
+      let d = 'M'+first.x+' '+first.y;
+      for (let i=1;i<group.length;i++) {
+        const p=group[i-1], q=group[i];
+        d += `C${p.x+3.33} ${p.y+slopes[i-1]/3} ${q.x-3.33} ${q.y-slopes[i]/3} ${q.x} ${q.y}`;
+      }
+      return `<path d="${d}V80 H${first.x} Z" fill="url(#${id})"/>
+        <path d="${d}" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" fill="none"/>`;
+    }).join('');
+    const last = points.at(-1);
+    return `<div class="pr35-trace">
+      <svg viewBox="0 0 350 80" preserveAspectRatio="none" role="img" aria-label="${title} over 35 nights, ${recorded.length} readings. Latest reading ${calendar[(last.x-5)/10].label}, ${format(recorded.at(-1))}.">
+        <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".27"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+        </linearGradient></defs>
+        ${baseline == null ? '' : `<path d="M0 ${y(baseline)}H350" stroke="#a1b1b8" stroke-opacity=".65" stroke-dasharray="4 4"/>`}
+        ${paths}${targets}
+      </svg>
+      <i style="left:${last.x/3.5}%;top:${last.y/.8}%"></i>
+      <ul class="pr35-sr" aria-label="Nightly ${title}">${readings}</ul>
+    </div>`;
+  }
+
+  const sleep = new Map((D.sleep || []).map(row=>[row.date,row]));
+  const hrv = new Map((D.hrv || []).map(row=>[row[0],row[1]]));
+  function column(id,title,color,get,unit) {
+    const series = calendar.map(day=>{
+      const v = get(day.iso);
+      return Number.isFinite(v) && v > 0 ? v : null;
+    });
+    const recent = series.slice(28), prior = series.slice(0,28);
+    const current = median(recent,4), baseline = median(prior,14);
+    const duration = unit === 'min';
+    const format = value => duration ? Math.floor(Math.round(value)/60)+'h '+Math.round(value)%60+'m' : value+' '+unit;
+    let comparison;
+    if (current == null) comparison = 'Need 4 of 7 nights';
+    else if (baseline == null) comparison = 'Need 14 prior nights';
+    else {
+      const delta = duration ? Math.round(current)-Math.round(baseline) : current-baseline;
+      const direction = duration ? (delta>0?'longer':'shorter') : (delta>0?'higher':'lower');
+      comparison = delta ? Math.abs(delta)+' '+unit+' '+direction : 'Unchanged';
+    }
+    return `<div class="pr35-col" style="--pr-color:${color}">
+      <div class="pr35-row"><span class="pr35-name">${title}</span><span>${recent.filter(Boolean).length}/7 nights</span></div>
+      <div class="pr35-value"><b>${current == null ? '—' : format(current).replace(/(bpm|ms|h|m)/g,'<small>$1</small>')}</b><span>${comparison}</span></div>
+      ${sparkline('pr35-'+id,title,series,baseline,format)}
+      <div class="pr35-row"><span>${calendar[0].label}</span>
+        <span class="${baseline == null ? '' : 'pr35-key'}" title="${prior.filter(Boolean).length} of 28 prior nights recorded">Earlier · ${baseline == null ? '—' : format(baseline)}</span>
+        <span>${calendar.at(-1).label}</span></div>
+    </div>`;
+  }
+
   return `<style>
-  .pr-wrap{color:#f5f5f5;margin:24px 0 14px;font-size:12px;line-height:1.4}
-  .pr-wrap h3{font-size:15px;font-weight:650;margin:0 0 9px}
-  .pr-wrap span,.pr-wrap small{display:block;color:#b7b9bd;font-size:11px;font-weight:400}
-  .pr-wrap small{display:inline}
-  .pr-wrap strong{display:block;font-size:21px;line-height:1.35;font-variant-numeric:tabular-nums}
-  .pr-stats,.pr-plots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-  .pr-plots{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:10px}
-  .pr-stats>div,.pr-plots>div{padding:13px;background:#191a1c;border-radius:7px}
-  .pr-plots b{display:block;font-size:14px;margin-bottom:3px}
-  .pr-plots span{min-height:3em}
-  .pr-plots svg{display:block;width:100%;height:auto;fill:#abafb4;font-size:10px;overflow:visible}
-  @media(max-width:860px){.pr-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.pr-plots{grid-template-columns:1fr}}
-  @media(max-width:540px){.pr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pr-stats>div:last-child{grid-column:1/-1}}
-  </style><div class="pr-wrap"><h3>Recovery <small>Week of ${latest.label} · averages from available nights</small></h3>
-    <div class="pr-stats">${stats}</div>
-    <div class="pr-plots">
-      ${chart('Sleeping HR vs training load','Orange line shows average bpm. Gray bars show the last recorded short-term load each week.','load','heart','#ff995e','bpm')}
-      ${chart('Sleep','Average hours per night by week. The dotted line marks eight hours.','sleep',null,'#65baff','')}
-      ${chart('Heart rate variability','Weekly average of overnight HRV in milliseconds. Gaps indicate missing readings.',null,'hrv','#5ce2ad','ms')}
-    </div></div>`;
+    .pr35{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));color:#a1b1b8;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+    .pr35-col{min-width:0}
+    .pr35-col+.pr35-col{border-left:1px solid #ffffff1c;padding-left:clamp(14px,2vw,28px)}
+    .pr35-col:not(:last-child){padding-right:clamp(14px,2vw,28px)}
+    .pr35-row,.pr35-value{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+    .pr35-row{justify-content:space-between;font-size:11px}
+    .pr35-name{font-size:14px;color:#f4f8f8;font-weight:600}
+    .pr35-value{margin-top:8px;align-items:baseline;color:var(--pr-color);font-weight:500}
+    .pr35-value b{color:#f4f8f8;font-size:28px;letter-spacing:-1px;font-weight:600;line-height:1.2}
+    .pr35-value small{font-size:16px;letter-spacing:0;font-weight:500}
+    .pr35-trace,.pr35-empty{height:78px;position:relative;margin:10px 0 5px}
+    .pr35-empty{display:grid;place-items:center}
+    .pr35-trace svg{display:block;width:100%;height:100%;color:var(--pr-color)}
+    .pr35-trace i{position:absolute;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:var(--pr-color);box-shadow:0 0 0 2px #131b20;pointer-events:none}
+    .pr35-key::before{content:"";display:inline-block;vertical-align:middle;border-top:1px dashed #a1b1b8;width:13px;margin-right:5px}
+    .pr35-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+    @media(max-width:769px){
+      .pr35{grid-template-columns:1fr}
+      .pr35-col+.pr35-col{border:none;border-top:1px solid #ffffff1c;padding:18px 0 0;margin-top:18px}
+      .pr35-col:not(:last-child){padding-right:0}
+    }
+  </style><div class="pr35">
+    ${column('sleep','Sleep duration','#8ebeff',d=>sleep.get(d)?.mins,'min')}
+    ${column('heart','Overnight heart rate','#ffb284',d=>sleep.get(d)?.hrAvg,'bpm')}
+    ${column('hrv','Heart rate variability','#69ebc6',d=>hrv.get(d),'ms')}
+  </div>`;
 };

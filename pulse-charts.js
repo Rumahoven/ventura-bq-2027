@@ -1,132 +1,166 @@
-// Weekly aggregates, ordered oldest to newest. Gaps never connect across missing samples.
-window.pulseCharts = function (weeks) {
-  if (!weeks.length) return '';
-  const blue = '#62b4ff', green = '#40d9a1', amber = '#ffc553', gray = '#b2b2b5';
-  const n = weeks.length, valid = Number.isFinite;
-  const escape = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-  const time = minutes => {
-    const seconds = Math.round(minutes * 60);
-    return Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
-  };
-  const numeric = v => +v.toFixed(1);
-  const series = (name, color, get, format=numeric) => ({name,color,format,values:weeks.map(get)});
-  const legend = items => items.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('');
-  function chart(title, items, wide=false, lines=false, note='', overlay=false) {
-    const totals = weeks.map((_,i) => items.reduce((sum,s) => sum + (s.values[i] || 0),0));
-    function scale(values, line) {
-      const data = values.filter(valid);
-      const min = line ? Math.min(...data) : 0;
-      const max = Math.max(...data);
-      const target = Math.max(1, max-min)/4;
-      const base = 10 ** Math.floor(Math.log10(target));
-      const step = [1,1.5,2,2.5,3,4,5,6,8,10].find(x => x*base >= target)*base;
-      const low = line && data.length ? Math.floor(min/step)*step : 0;
-      const delta = Math.max(step,Math.ceil((max-low)*10/4)/10);
-      return {y:v=>100-(v-low)*25/delta,tick:i=>low+i*delta};
-    }
-    const axes = lines ? items.map(s => scale(s.values,true)) : [scale(overlay ? items.flatMap(s=>s.values):totals,false)];
-    const grid = axes.map((a,k) => Array.from({length:5},(_,i) => {
-      if (lines && i%2) return '';
-      const value = lines ? items[k].format(a.tick(k===0?4-i:i)) : numeric(a.tick(i));
-      const position = lines ? 56*(1-k)+11*i : i*25;
-      return `<div class="pc-gridline" style="bottom:${position}%"><span style="color:${lines?items[k].color:'#aaaeb5'}">${value}</span></div>`;
-    }).join('')).join('');
-    const centers = i => (i+.5)*600/n;
-    const curves = (lines||overlay) ? items.map((s,k) => {
-      if (overlay && !k) return "";
-      let path = '', dots = '';
-      s.values.forEach((v,i) => {
-        if (!valid(v)) return;
-        const x = centers(i), y = lines ? 56*k+.44*(k===0 ? 100-axes[k].y(v) : axes[k].y(v)) : axes[0].y(v);
-        path += (valid(s.values[i-1])?'L':'M')+x+' '+y;
-        dots += `<ellipse cx="${x}" cy="${y}" rx="3" ry="1.4" fill="${s.color}"/>`;
-      });
-      return `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="1.75" vector-effect="non-scaling-stroke"/>${dots}`;
-    }).join('') : '';
-    const bars = lines ? '' : weeks.map((_,i) => {
-      let bottom = 100;
-      const width = Math.min(95,505/n);
-      return (overlay?items.slice(0,1):items).map(s => {
-        const height = 100-axes[0].y(s.values[i]||0);
-        bottom -= height;
-        return `<rect x="${centers(i)-width/2}" y="${bottom}" width="${width}" height="${height}" fill="${wide && i===n-1 ? amber:s.color}"/>`;
-      }).join('');
-    }).join('');
-    const average = totals.reduce((a,b)=>a+b,0)/n;
-    const guide = wide && !lines ? `<path d="M0 ${axes[0].y(average)}h600" stroke="#eee" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : '';
-    const labels = new Set(Array.from({length:Math.min(n,4)},(_,k)=>Math.round(k*(n-1)/Math.max(1,Math.min(n,4)-1))));
-    const targets = weeks.map((w,i) => {
-      const label = escape(w.label);
-      const rows = items.map(s => s.name+' '+(valid(s.values[i])?s.format(s.values[i]):'—'));
-      const align = (i+.5)/n < .35?'left:0':(i+.5)/n > .65?'right:0':'left:50%;transform:translateX(-50%)';
-      return `<button type="button" aria-label="${label}, ${rows.join(', ')}">
-        ${labels.has(i)?`<span class="pc-date">${label}</span>`:''}
-        <span class="pc-tip" style="${align}"><b>${label}</b><br>${rows.join('<br>')}</span>
-      </button>`;
-    }).join('');
-    const hasData = items.some(s=>s.values.some(valid));
-    return `<div class="pc-card${wide?' pc-wide':''}">
-      <strong>${title}</strong><div class="pc-note">${note}</div>
-      <div class="pc-key">${legend(items)}${wide&&!lines ? legend([{color:amber,name:'This week'}])+'<span>┄ Avg '+numeric(average)+' mi</span>':''}</div>
-      <div class="pc-plot" style="${!overlay ? "background:linear-gradient(to left,#be842621 "+(300/n)+"%,transparent 0)":""}">
-        ${hasData?grid:''}
-        <svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">${bars}${guide}${curves}</svg>
-        ${hasData?targets:'<span class="pc-empty">No data for these weeks</span>'}
-      </div></div>`;
+(() => {
+  let instance = 0;
+
+  // Monotone cubic Hermite interpolation. A horizontal tangent at a rest
+  // day keeps the cumulative total flat instead of drawing phantom miles.
+  function path(values, y) {
+    const slopes = values.slice(1).map((v, i) => v - values[i]);
+    const tangent = values.map((_, i) => {
+      if (!i) return slopes[0];
+      if (i === slopes.length) return slopes.at(-1);
+      const a = slopes[i - 1], b = slopes[i];
+      return a * b > 0 ? 2 * a * b / (a + b) : 0;
+    });
+    return values.reduce((d, v, i) => {
+      if (!i) return `M0 ${y(v)}`;
+      return d + ` C${3*i-2} ${y(values[i-1] + tangent[i-1]/3)} ${3*i-1} ${y(v - tangent[i]/3)} ${3*i} ${y(v)}`;
+    }, '');
   }
-  const zoneColors = ['#55c579','#c6df41',amber,'#ff9551','#ff6868'];
-  const byType = type => w=>w.runs.reduce((a,r)=>a+(r.type===type?r.miles:0),0);
-  const previous = weeks.slice(-4,-1);
-  const comparison = [
-    ['Running mi',w=>w.miles],['Running hours',w=>w.minutes/60],
-    ['Longest run (mi)',w=>w.longest??0],['Runs',w=>w.count],
-    ['Quality mi',byType('quality')],['Elevation (ft)',w=>w.gain]
-  ].map(([label,get])=>{
-    const values = previous.map(get);
-    const avg = values.length && values.every(valid) ? values.reduce((a,b)=>a+b,0)/values.length : null;
-    const current = get(weeks.at(-1));
-    return `<tr><th>${label}</th><td>${valid(current)?numeric(current):'—'}</td><td>${valid(avg)?numeric(avg):'—'}</td></tr>`;
-  }).join('');
-  return `<style>
-    .pc-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;font-variant-numeric:tabular-nums}
-    .pc-card{grid-column:span 2;padding:15px 14px 12px;background:#191a1c;border:1px solid #2a2b2e;border-radius:9px;color:#f2f3f5;font-size:14px;line-height:1.4;min-width:0}
-    .pc-wide{grid-column:span 3}
-    .pc-cards #pulse-training{grid-column:1/-1}
-    .pc-note{font-size:11px;color:#b4b4b8;line-height:1.4;margin:4px 0 8px}
-    .pc-cards table{width:100%;font-size:12px;border-collapse:collapse;text-align:right}
-    .pc-cards th,.pc-cards td{font-weight:500;padding:6px 0;text-align:right}
-    .pc-cards th:first-child{text-align:left}
-    .pc-cards thead th{color:#aaaeb5;font-size:11px}
-    .pc-cards td:last-child{color:#ccc}
-    .pc-card strong{font-weight:600;letter-spacing:-.02em}
-    .pc-key{display:flex;flex-wrap:wrap;gap:4px 12px;color:#bbbfc5;margin-top:5px;font-size:11px}
-    .pc-key i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:5px}
-    .pc-plot{position:relative;display:flex;height:146px;margin:20px 12px 25px 36px;font-size:10px;color:#aaaeb5;white-space:nowrap}
-    .pc-wide .pc-plot{height:191px}
-    .pc-gridline{position:absolute;left:0;right:0;border-bottom:1px solid #323336}
-    .pc-gridline span{position:absolute;right:calc(100% + 6px);transform:translateY(-50%)}
-    .pc-gridline span+span{left:calc(100% + 6px);right:auto}
-    .pc-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-    .pc-plot button{position:relative;flex:1 1 0;min-width:0;padding:0;border:none;background:none;cursor:crosshair}
-    .pc-date{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%)}
-    .pc-tip{display:none;position:absolute;top:4px;background:#09090bf5;color:white;padding:7px 10px;border:1px solid #414347;border-radius:6px;font-size:11px;text-align:left;line-height:1.6;pointer-events:none;z-index:3}
-    .pc-plot button:is(:hover,:focus){background:#ffffff17}
-    .pc-plot:hover button:focus:not(:hover) .pc-tip{display:none}
-    .pc-plot button:is(:hover,:focus) .pc-tip{display:block}
-    .pc-empty{margin:auto}
-    @media(max-width:900px){.pc-card{grid-column:span 3}}
-    @media(max-width:690px){.pc-card{grid-column:span 6}.pc-wide .pc-plot{height:155px}}
-  </style><div class="pc-cards">${[
-    chart('Weekly running distance',[series('Miles',blue,w=>w.miles)],true,false,'Total miles per week. Shading marks the latest three weeks.'),
-    chart('Pace vs heart rate',[series('Min/mi',blue,w=>w.pace,time),series('Bpm','#ff9158',w=>w.hr)],true,true,'Weekly averages. Faster paces appear higher in the top chart.'),
-    '<div id="pulse-training"></div>',
-    chart('Weekly miles by run type',[series('Easy',green,byType('easy')),series('Long',blue,byType('long')),series('Quality',amber,byType('quality'))],false,false,'Distance grouped by the type of each run.'),
-    chart('Weekly time by heart rate band',zoneColors.map((c,i)=>series(['≤140','141–150','151–160','161–170','171+'][i],c,w=>w.zones?.[i])),false,false,'Estimated minutes from split averages in bpm.'),
-    chart('Training load',[series('Short-term',gray,w=>w.load),series('Long-term',amber,w=>w.longLoad)],false,false,'Last recorded COROS reading each week.',true),
-    chart('Long run each week',[series('Miles',blue,w=>w.longest)],false,false,'The single longest run by distance.'),
-    chart('Weekly running time',[series('Hours',blue,w=>w.minutes/60)],false,false,'Total time across all runs.'),
-    `<div class="pc-card"><strong>This week vs the previous 3 weeks</strong>
-      <div class="pc-note">Week to date against the prior weekly average.</div>
-      <table><thead><tr><th>Metric</th><th>This week</th><th>Prior avg</th></tr></thead><tbody>${comparison}</tbody></table></div>`
-  ].join('')}</div>`;
-};
+
+  window.pulseWeekChart = function(el, D, week) {
+    const id = 'pwc-' + ++instance;
+    let total = 0, target = 0;
+    const days = week.days.map(day => {
+      const date = new Date(day.date+'T00:00:00Z');
+      const short = date.toLocaleDateString('en-US', {weekday:'short', timeZone:'UTC'});
+      const label = date.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
+      target += day.mi || 0;
+      const done = day.date <= D.asof;
+      const runs = done ? D.runs.filter(r => r.date === day.date) : [];
+      const logged = runs.reduce((sum,r) => sum + r.mi, 0);
+      total += logged;
+      return {...day, label, short, done, logged, actual:total, target};
+    });
+    const latest = days.findLastIndex(d => d.done);
+    const step = Math.max(5, Math.ceil(Math.max(target,total)/20)*5);
+    const y = mi => 100 - mi * 25 / step;
+    const x = i => i * 100 / (days.length-1);
+    const miles = mi => mi.toFixed(1);
+    const delta = d => {
+      const diff = Math.round((d.actual-d.target)*100)/100;
+      return Math.abs(diff) < .05 ? 'On plan' : miles(Math.abs(diff))+' mi '+(diff>0?'ahead':'behind');
+    };
+    const plan = path(days.map(d=>d.target), y);
+    const actual = path(days.slice(0, latest+1).map(d=>d.actual),y);
+    const end = days[latest];
+    const width = 3*(days.length-1);
+    el.innerHTML = `
+      <style>
+        .pwc{--mint:#69ebc6;color:#f4f8f8;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;container-type:inline-size}
+        .pwc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px}
+        .pwc-total{display:flex;align-items:baseline;gap:7px;white-space:nowrap;font-size:17px;font-weight:500;color:#a1b1b8;letter-spacing:-.035em}
+        .pwc-total b{color:#f4f8f8;font-size:36px;letter-spacing:-.055em;font-weight:600;line-height:1.2}
+        .pwc-legend{display:flex;align-items:center;gap:14px;font-size:11px;color:#b6c5cc}
+        .pwc-legend span{display:flex;align-items:center;gap:6px}
+        .pwc-legend span::before{content:"";width:16px;border-top:2px solid var(--mint)}
+        .pwc-legend span+span::before{border-top:2px dashed #9aabb7}
+        .pwc-status{color:#a1b1b8;margin-top:3px}
+        .pwc-status b{font-weight:500;color:var(--mint)}
+        .pwc-status .pwc-behind{color:#f5bf84}
+        .pwc-scrub{position:relative;outline-offset:-1px;margin-top:6px;border-radius:4px;padding:25px 14px 34px 31px;touch-action:pan-y pinch-zoom;cursor:crosshair;user-select:none;-webkit-tap-highlight-color:transparent}
+        .pwc-scrub:focus-visible{outline:2px solid var(--mint)}
+        .pwc-plot{height:161px;position:relative;pointer-events:none}
+        .pwc-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+        .pwc-grid{position:absolute;left:0;right:0;border-top:1px solid #badaef16}
+        .pwc-grid span,.pwc-day{position:absolute;font-size:11px;font-weight:400;color:#96a9b3}
+        .pwc-grid span{right:calc(100% + 12px);transform:translateY(-50%)}
+        .pwc-day{top:calc(100% + 11px);transform:translateX(-50%)}
+        .pwc-day.is-selected{color:var(--mint);font-weight:600}
+        .pwc-guide{position:absolute;bottom:0;border-left:1px dashed #69ebc66e}
+        .pwc-pin{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--mint);border:1.5px solid #15282a;box-shadow:0 0 0 5px #69ebc628,0 0 16px #69ebc653}
+        .pwc-pin.is-plan{background:#b7c8d1;box-shadow:0 0 0 5px #c5d5e224}
+        .pwc-bubble{position:absolute;bottom:15px;right:0;background:#1a3937;color:#94f7db;border:1px solid #36665f;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap}
+        .pwc-pin.is-plan .pwc-bubble{background:#293942;border-color:#475a64;color:#e2edf2}
+        .pwc-pop{position:absolute;box-sizing:border-box;max-width:100%;width:222px;padding:10px 12px;color:#b6c6cd;background:#0b1318f7;border:1px solid #39474e;box-shadow:0 5px 16px #0003;border-radius:8px;font-size:11px;line-height:1.5}
+        .pwc-pop b{display:block;color:#f4f8f8;font-size:12px;font-weight:600;margin-bottom:3px}
+        .pwc-pop strong{font-weight:500;color:var(--mint)}
+        @container (max-width:375px){
+          .pwc-total b{font-size:30px}.pwc-total{font-size:15px;gap:5px}
+          .pwc-legend{gap:9px;font-size:10px}.pwc-legend span{gap:4px}.pwc-legend span::before{width:12px}
+          .pwc-grid span,.pwc-day{font-size:10px}.pwc-grid span{right:calc(100% + 8px)}
+          .pwc-scrub{padding-left:23px;padding-right:11px}
+        }
+        @container (max-width:295px){.pwc-legend{display:grid;gap:1px}}
+      </style>
+      <div class="pwc">
+        <div class="pwc-head">
+          <div class="pwc-total"><b>${miles(total)}</b> / ${+miles(target)} mi</div>
+          <div class="pwc-legend"><span>Actual</span><span>Planned</span></div>
+        </div>
+        <div class="pwc-status">${end ? `<b class="${end.actual < end.target-.05?'pwc-behind':''}">${delta(end)}</b> through ${end.short} · ${miles(end.target)} mi planned` : 'Upcoming week · starts '+days[0].label}</div>
+        <div class="pwc-scrub" role="slider" tabindex="0" aria-label="Cumulative weekly mileage by day" aria-valuemin="1" aria-valuemax="${days.length}">
+          <div class="pwc-plot">
+            ${[0,1,2,3,4].map(i=>`<div class="pwc-grid" style="top:${y(i*step)}%"><span>${i*step}</span></div>`).join('')}
+            <svg viewBox="0 0 ${width} 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+                  <stop stop-color="#69ebc6" stop-opacity=".24"/>
+                  <stop offset="1" stop-color="#69ebc6" stop-opacity=".015"/>
+                </linearGradient>
+              </defs>
+              ${latest>0?`<path fill="url(#${id})" d="${actual} L${latest*3} 100 L0 100 Z"/>`:''}
+              <path fill="none" stroke="#9aabb7" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round" vector-effect="non-scaling-stroke" d="${plan}"/>
+              <path fill="none" stroke="#69ebc6" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 1px 4px #69ebc64d)" d="${actual}"/>
+            </svg>
+            ${days.map((d,i)=>`<span class="pwc-day" style="left:${x(i)}%">${d.short}</span>`).join('')}
+            <div class="pwc-guide"></div>
+            <div class="pwc-pin"><span class="pwc-bubble"></span></div>
+            <div class="pwc-pop" hidden><b></b><div></div><strong></strong></div>
+          </div>
+        </div>
+      </div>`;
+
+    const get = selector => el.querySelector('.pwc-'+selector);
+    const scrub = get('scrub'), plot = get('plot'), guide = get('guide');
+    const pin = get('pin'), bubble = get('bubble'), pop = get('pop');
+    const ticks = plot.querySelectorAll('.pwc-day');
+    const initial = Math.max(0,latest);
+    let active;
+    function select(i, inspect) {
+      active = Math.min(days.length-1, Math.max(0,i));
+      const day = days[active];
+      const amount = day.done ? day.actual : day.target;
+      const top = y(amount);
+      ticks.forEach((tick,k) => tick.classList.toggle('is-selected',k===active));
+      guide.style.left = pin.style.left = x(active)+'%';
+      guide.style.top = pin.style.top = top+'%';
+      pin.classList.toggle('is-plan',!day.done);
+      bubble.hidden = inspect;
+      bubble.textContent = day.short+' · '+miles(amount)+' mi';
+      bubble.style.right = active<3?'auto':'0';
+      bubble.style.left = active<3?'0':'auto';
+      bubble.style.bottom = top<12?'auto':'15px';
+      bubble.style.top = top<12?'15px':'auto';
+      pop.hidden = !inspect;
+      pop.style.top = top<50?'auto':'-8px';
+      pop.style.bottom = top<50?'-8px':'auto';
+      pop.style.left = active<3?'auto':'0';
+      pop.style.right = active<3?'0':'auto';
+      const title = day.label+' · '+(day.done?miles(day.logged)+' mi logged':'Upcoming');
+      const workout = 'Planned · '+planEnglish(day.title);
+      const summary = day.done ? miles(amount)+' / '+miles(day.target)+' mi · '+delta(day) : miles(day.target)+' mi planned through '+day.short;
+      pop.children[0].textContent = title;
+      pop.children[1].textContent = workout;
+      pop.children[2].textContent = summary;
+      scrub.setAttribute('aria-valuenow',active+1);
+      scrub.setAttribute('aria-valuetext',[title,workout,summary].join('. '));
+    }
+    function reset() { select(initial,false); }
+    function point(e) {
+      const box = plot.getBoundingClientRect();
+      select(Math.round((e.clientX-box.left)/box.width*(days.length-1)),true);
+    }
+    scrub.onpointerdown = e => { scrub.focus({preventScroll:true}); point(e); };
+    scrub.onpointermove = point;
+    scrub.onpointerleave = e => { if (e.pointerType==='mouse') reset(); };
+    scrub.onpointercancel = scrub.onblur = reset;
+    scrub.onkeydown = e => {
+      const keys = {ArrowLeft:active-1,ArrowRight:active+1,ArrowUp:active+1,ArrowDown:active-1,Home:0,End:days.length-1};
+      if (e.key==='Escape') return reset();
+      if (!Object.hasOwn(keys,e.key)) return;
+      e.preventDefault();
+      select(keys[e.key],true);
+    };
+    reset();
+  };
+})();
