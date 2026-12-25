@@ -805,7 +805,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .check-grid{grid-template-columns:1fr}
   .mob-nav{
     display:grid;
-    grid-template-columns:repeat(3,1fr);
+    grid-template-columns:repeat(4,1fr);
     position:fixed;
     left:0;right:0;bottom:0;
     z-index:100;
@@ -850,6 +850,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .countdown-pill{display:none}
 }
 </style>
+<link rel="stylesheet" href="pulse.css">
 </head>
 <body>
 <!--__SPRITE__-->
@@ -871,6 +872,10 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg>
         <span>Progress</span>
       </button>
+      <button class="seg-btn" data-tab="pulse" type="button">
+        <svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg>
+        <span>Pulse</span>
+      </button>
       <button class="seg-btn" data-tab="ventura" type="button">
         <svg class="ic" aria-hidden="true"><use href="#i-flag"/></svg>
         <span>Ventura</span>
@@ -885,6 +890,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
 <main class="wrap" id="main">
   <!-- ══════════ TAB 1: WEEKS ══════════ -->
+  <section id="tab-pulse" class="num" data-panel="pulse" hidden></section>
   <section id="tab-weeks" data-panel="weeks" class="stack">
     <article class="card card-hero">
       <div class="sum-top">
@@ -1109,12 +1115,20 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
     <span class="mob-ic-pill"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-gauge"/></svg></span>
     <span>Progress</span>
   </button>
+  <button class="mob-tab" data-tab="pulse" type="button">
+    <span class="mob-ic-pill"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-heart"/></svg></span>
+    <span>Pulse</span>
+  </button>
   <button class="mob-tab" data-tab="ventura" type="button">
     <span class="mob-ic-pill"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-flag"/></svg></span>
     <span>Ventura</span>
   </button>
 </nav>
 
+<script src="pulse-data.js"></script>
+<script src="pulse-charts.js"></script>
+<script src="pulse-recovery.js"></script>
+<script src="pulse-view.js"></script>
 <script>
 const D = /*__DATA__*/null;
 const RACE_DATE = '2027-02-21';
@@ -1149,7 +1163,7 @@ const cleanCopy = s => esc(s)
 
 // ── Tabs ──
 let progressDrawn = false, venturaDrawn = false, currentTab = 'weeks';
-const VALID_TABS = new Set(['weeks', 'progress', 'ventura']);
+const VALID_TABS = new Set(['weeks', 'progress', 'pulse', 'ventura']);
 const TAB_KEY = 'venturaActiveTab';
 const SCROLL_KEY = 'venturaTabScroll:';
 function saveScroll() {
@@ -1166,6 +1180,7 @@ function setTab(name, opts = {}) {
     if (location.hash !== h) history.replaceState(null, '', h);
     try { localStorage.setItem(TAB_KEY, next); } catch {}
   }
+  if (next === 'pulse' && !$('#tab-pulse').children.length) renderPulse();
   if (next === 'progress' && !progressDrawn) { renderProgress(); progressDrawn = true; }
   if (next === 'ventura' && !venturaDrawn) { renderVentura(); venturaDrawn = true; }
   if (opts.scroll !== false) window.scrollTo({top:0,behavior:'instant'});
