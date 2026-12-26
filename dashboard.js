@@ -223,18 +223,50 @@ function renderSummary() {
     <div class="m-tile">
       <div class="m-k"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Key runs</div>
       <div class="m-v num">${Number(m.qualMi.toFixed(1))} <span class="unit">mi</span></div>
-      <div class="m-s">${nAnchor ? doneKeys+' of '+nAnchor+' done':'None planned'}</div>
+      <div class="m-s">${nAnchor ? 'Planned miles':'None planned'}</div>
     </div>
     `;
-  $('#sum-gain').innerHTML = `
-    <div class="next-plan">
-      <div class="gain-k">${runMark()}${nextDay?.date===TODAY_ISO?'Today’s run':'Next run'} <time>${nextDay ? fmtDOW(nextDay.date)+', '+fmtMD(nextDay.date) : ''}</time></div>
-      <p class="gain-p">${nextDay ? esc(planEnglish(nextDay.title)) : 'Training plan complete'}</p>
-    </div>
-    <div>
-      <h3>This week’s focus</h3>
-      <p class="gain-p">${esc(weekFocus(w))}</p>
+  const keys=m.matched.filter(x=>m.keyDays.includes(x.day));
+  const nextIsKey=keys.some(x=>x.day===nextDay);
+  const next=nextDay && !nextIsKey ? allWeeks.flatMap(a=>a.m.matched).find(x=>x.day===nextDay) : null;
+  const focus=$('#sum-gain');
+  const items=next?[next,...keys]:keys;
+  function target(x) {
+    const {day,run}=x;
+    const {name,cue,blocks,rows}=workoutPlan(day);
+    const logged=!!run, up=day===nextDay;
+    const status=logged?'Logged':up?(day.date===TODAY_ISO?'Today':'Next'):day.date<TODAY_ISO?'No log':'Planned';
+    const limit=rows.find(r=>['Fast miles','Heart rate'].includes(r.label))?.value;
+    const carbs=rows.find(r=>r.label==='Carbs')?.value;
+    const pace=limit?cue.split(' · ').filter(c=>!c.endsWith(' jog')).join(' · '):cue;
+    const targets=[pace,limit&&!cue.includes(limit)?limit:''].filter(Boolean);
+    const profile=blocks.length?`<span class="run-profile" aria-hidden="true">${blocks.map(c=>`<i class="${c}"></i>`).join('')}</span>`:'';
+    return `<div class="focus-item ${logged?'logged':up?'upcoming':''}">
+      <button class="focus-row" aria-expanded="false" type="button" data-focus="${items.indexOf(x)}">
+        <span class="focus-date">${fmtDOW(day.date)}<small>${status}</small></span>
+        <span class="focus-work"><strong>${esc(name)}</strong><span>${logged?'Target · ':''}${esc(targets.join(' · '))}</span>${carbs?`<span>Carbs · ${esc(carbs)}</span>`:''}</span>
+        <span class="focus-total">${day.mi} <small>mi</small>${profile}</span>
+        <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>
+      </button>
+      <div class="focus-more day-splits" hidden></div>
     </div>`;
+  }
+  focus.innerHTML=`${next?`<section><h3>${nextDay.date===TODAY_ISO?'Today’s run':'Next run'}<small>${fmtMD(nextDay.date)}</small></h3>${target(next)}</section>`:''}
+    <section><h3>This week’s focus<small>${doneKeys} of ${nAnchor} logged</small></h3>
+    ${keys.map(target).join('')}
+    ${w.n===11?'<div class="focus-note">Thu–Sat · Carb loading · 8–10 g/kg daily</div>':''}
+    </section>`;
+  focus.onclick=e=>{
+    const btn=e.target.closest('[data-focus]');
+    if(!btn) return;
+    const more=btn.parentElement.querySelector('.focus-more');
+    if(!more.childElementCount){
+      const x=items[Number(btn.dataset.focus)], r=x.run;
+      more.innerHTML=(r?`<div class="focus-note">Logged ${fmtMD(r.date)} · ${r.mi.toFixed(2)} mi · ${fmtPace(r.pace)}/mi${r.hr?' · '+r.hr+' bpm':''}</div>`:'')+dayDetails(x);
+      labelTables(more);
+    }
+    dashboardUI.fold(btn,more);
+  };
 }
 
 // ── TikTok Weekly Summary Copy ──
