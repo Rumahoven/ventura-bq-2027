@@ -294,8 +294,8 @@ window.pulseHistory = function(el,D,patterns) {
   }
   // The weekly charts all read the same selected week. Mark the trailing
   // partial week so that it isn't mistaken for a drop in training.
-  const sample=history.slice(-12);
-  const captions=['Running distance','Miles by run type','Minutes by heart rate (bpm)'];
+  const sample=history.slice(-26);
+  const captions=['Running distance','Miles by run type','Minutes by heart rate'];
   const groups=[['miles'],types,bands.map((_,i)=>'band'+i)];
   const names=[['Miles'],['Easy','Long','Speed'],bands];
   // The centre of each blend is the measured cumulative boundary. Limit
@@ -323,7 +323,13 @@ window.pulseHistory = function(el,D,patterns) {
     return `<i class="column" style="height:${100*total/ceiling}%;background-image:${paint};--peak:${parts.at(-1).tone}"></i>`;
   }
   const totals = groups.map(keys=>sample.map(w=>sum(keys,k=>w[k]||0)));
-  patterns.innerHTML=`<div class="patterns-head"><h2>Last ${sample.length} weeks</h2><span></span></div><div class="patterns-grid">${groups.map((keys,j)=>{
+  patterns.innerHTML=`<div class="patterns-head"><h2>Last ${sample.length} weeks</h2>
+      <div class="bar-switch">
+        <button aria-label="Select earlier week"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg></button>
+        <span aria-live="polite" aria-atomic="true"></span>
+        <button aria-label="Select later week"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg></button>
+      </div>
+    </div><div class="patterns-grid">${groups.map((keys,j)=>{
     const step=j===2?60:10, ceiling=step*Math.max(1,Math.ceil(Math.max(...totals[j])/step));
     return `<article>
       <h3>${captions[j]}</h3>
@@ -332,32 +338,39 @@ window.pulseHistory = function(el,D,patterns) {
         return `<button aria-label="${w.label} · ${tip}" data-week="${i}">${column(w,keys,j,ceiling)}</button>`;
       }).join('')}</div>
       <div class="bar-dates"><span>${sample[0].label}</span><span>${sample[Math.floor(sample.length/2)].label}</span><span>${sample.at(-1).label}</span></div>
-      <div class="bar-week"></div><div class="bar-key"></div>
+      <div class="bar-key"></div>
     </article>`;
   }).join('')}</div><p class="bar-foot">Heart rate minutes are estimates based on each lap’s average. Runs of 13 miles or more count as long.</p>`;
   let selected=-1;
+  const picker=patterns.querySelector('.bar-switch');
+  picker.firstElementChild.onclick=()=>inspect(selected-1);
+  picker.lastElementChild.onclick=()=>inspect(selected+1);
   function inspect(index){
-    if(index===selected) return;
+    if(index===selected || index<0 || index>=sample.length) return;
     selected=index;
     const w=sample[index];
-    patterns.querySelectorAll('.patterns-head span,.bar-week').forEach(el=>el.textContent=w.label+' – '+date(w.end)+(new Date(w.end).getUTCDay()===0?'':' · partial week'));
-    patterns.querySelectorAll('[data-week]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.week)===index));
+    picker.firstElementChild.disabled=index===0;
+    picker.lastElementChild.disabled=index===sample.length-1;
+    picker.querySelector('span').textContent=w.label+' – '+date(w.end)+(new Date(w.end).getUTCDay()===0?'':' · partial');
+    patterns.querySelectorAll('[data-week]').forEach(b=>{
+      const active=Number(b.dataset.week)===index;
+      b.setAttribute('aria-pressed',active);
+      b.tabIndex=active?0:-1;
+    });
     patterns.querySelectorAll('.bar-key').forEach((key,j)=>{
       key.innerHTML=j===0?`<b>${mi(w.miles)} mi</b> · ${w.count} ${w.count===1?'run':'runs'} · ${duration(w.minutes)}`:
-        j===2 && !w.zones ? 'No recorded heart rates' : groups[j].map((k,p)=>`<span><i style="background:${palettes[j][p]}"></i>${names[j][p]} ${j===2?Math.round(w[k])+' min':mi(w[k])}</span>`).join('');
+        j===2 && !w.zones ? 'No recorded heart rates' : groups[j].map((k,p)=>`<span><i style="background:${palettes[j][p]}"></i>${names[j][p]}${j===2?' bpm':''} <b>${j===2?Math.round(w[k])+' min':mi(w[k])}</b></span>`).join('');
     });
   }
   patterns.querySelectorAll('[data-week]').forEach(b=>{
     b.onfocus=b.onclick=()=>inspect(Number(b.dataset.week));
     b.onpointerenter=e=>{ if(e.pointerType==='mouse') inspect(Number(b.dataset.week)); };
-  });
-  patterns.querySelectorAll('.bars').forEach(plot=>{
-    plot.onpointermove=e=>{
-      if(e.pointerType==='mouse') return;
-      const rect=plot.getBoundingClientRect();
-      if(Math.abs(e.movementY)>Math.abs(e.movementX)) return;
-      const x=(e.clientX-rect.left)/rect.width;
-      if(x>=0 && x<1) inspect(Math.floor(x*sample.length));
+    b.onkeydown=e=>{
+      const i=Number(b.dataset.week);
+      const keys={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:sample.length-1};
+      if(!Object.hasOwn(keys,e.key)) return;
+      e.preventDefault();
+      b.parentElement.querySelector(`[data-week="${keys[e.key]}"]`)?.focus({preventScroll:true});
     };
   });
   inspect(sample.length-1);

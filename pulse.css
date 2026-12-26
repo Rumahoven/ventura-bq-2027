@@ -1,10 +1,16 @@
 /* Keep each data series consistent across the charts, history and tooltips. */
 :root{
   color-scheme:dark;
-  --bg:#050506;--card:#19191c;--card-2:#1c1c1f;--card-3:#27272b;
-  --g:clamp(14px,1.65vw,22px);--r:24px;--in:clamp(20px,2vw,28px);
-  --ink:#f6f8fc;--muted:#acadb4;--dim:#93949d;
-  --rail:#d0ddff1c;--border:var(--rail);--shadow:none;
+  --bg:#17181a;--card:#242629;--card-2:#2d3034;--card-3:#ffffff0e;
+  --muted:#c1c4cc;--dim:#a6adb7;--rail:#e1ecff23;
+  --r:20px;
+  --rim:linear-gradient(137deg,#f6f7fb5c 0%,#e7edff21 19%,#ffffff0e 41%,#edf2ff08 65%,#e4ecff18 87%,#f5fbff3d);
+  --surface:radial-gradient(ellipse 90% 148% at 5% -50%,#ffffff12,transparent 87%),
+    linear-gradient(132deg,#ecf4ff0d,#d3daee05 48%,#1518210d 79%,#e8edff05),#2a2d33a6;
+  --depth:inset 0 1px 1px #ffffff12,inset 0 -1px 2px #e2edff07,0 2px 4px #05070a29,0 8px 17px -12px #0008;
+  --lens:linear-gradient(165deg,#ffffff24,#f3f7ff0b 44%,#ffffff06 68%,#ffffff14);
+  --g:clamp(10px,1vw,14px);--in:clamp(16px,1.55vw,20px);
+  --ink:#f6f8fc;--border:var(--rail);--shadow:none;
   --mileage:#80b7ff;--route:#98c7ff;--completed:#88d6bc;
   --heart:#f1a4bb;--sleep:#b8aff9;--variability:#8cd3df;
   --pace:#9ec8ff;--planned:#99a8bd;--previous:#79889d;
@@ -14,31 +20,22 @@
   --font:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;--disp:var(--font);--pad:clamp(18px,4vw,60px);
 }
 html,body{max-width:100%;margin:0;overflow-x:clip;overscroll-behavior-x:none;touch-action:pan-y pinch-zoom;background:var(--bg)}
-html{scroll-padding-block:84px 96px}
-body:has(.px-dialog[open]){overflow:hidden}
+html{scroll-padding-block:calc(84px + env(safe-area-inset-top)) 96px}
+/* Lock the document root. Keep the body and sticky controls in the same scroll container. */
+html:has(.px-dialog[open]){overflow:hidden;overscroll-behavior:none}
 body{letter-spacing:-.012em}
 button:focus-visible,select:focus-visible,summary:focus-visible,.px-choice:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 button{transition:background .18s,color .18s}
-.wrap,.topbar-in{max-width:1300px;padding-inline:var(--pad)}
+.wrap,.topbar-in{max-width:1300px;padding-inline:max(env(safe-area-inset-left),var(--pad)) max(env(safe-area-inset-right),var(--pad))}
 .wrap{padding-top:0}
-.topbar{background:#080809ec;border-bottom:1px solid var(--rail);backdrop-filter:blur(22px)}
-.topbar-in{padding-block:0;height:76px}
+.topbar-in{padding-block:0;height:64px}
 .brand{gap:8px}
 .brand-mark{background:none;box-shadow:none;width:32px;color:var(--accent)}
 .brand-name{font:800 18px var(--disp);letter-spacing:-.04em}
 .brand-name span{color:var(--muted)}
 .countdown-pill{display:none}
-.seg-nav{background:none;border:none;padding:0;gap:clamp(22px,3vw,46px);height:100%}
-.seg-btn{position:relative;font-size:14px;padding-inline:0;color:var(--dim);font-weight:500;border-radius:0}
-.seg-btn .ic{display:none}
-.seg-btn.on{background:none;box-shadow:none;color:var(--ink)}
-.seg-btn.on:after{content:"";position:absolute;height:2px;background:var(--accent);inset:auto 0 0}
 .sync-pill{font-size:12px;background:none;border:none;color:var(--muted);padding:0;gap:10px}
 .sync-dot{background:var(--completed);width:5px;height:5px;box-shadow:0 0 0 4px #88d6bc0d}
-.mob-nav{background:#0d1016f5;padding-inline:0}
-.mob-tab.on,.mob-tab.on .mob-ic-pill{color:var(--accent);background:none}
-.mob-tab{gap:2px;font-size:11px}
-.mob-tab .ic-lg{width:21px;height:21px}
 .px-ic{width:20px;height:20px;display:inline-block;flex:none}
 
 /* True course geometry. Keep both labelled endpoints visible at all sizes. */
@@ -63,12 +60,12 @@ button{transition:background .18s,color .18s}
 #tab-pulse{font:400 14px/1.6 var(--font);font-variant-numeric:tabular-nums;display:grid;grid-template-columns:minmax(0,1fr);gap:0;--tone:var(--accent)}
 .px-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--g)}
 .px-card{min-width:0;padding:0}
-.px-week .pwc-total b{font:500 clamp(54px,5.1vw,76px)/1.1 var(--font);letter-spacing:-.045em}
+.px-week .pwc-total b{font:600 clamp(31px,2.8vw,36px)/1.1 var(--font);letter-spacing:-.045em}
 .px-week .pwc-total{gap:11px;color:#bdc7d5;font-size:18px}
 .px-week .pwc-status{font-size:13px;margin-block:7px 18px}
 .px-week .pwc-scrub{margin-bottom:-8px}
 .px-week .pwc-bubble{font-size:11px;border:none;background:#bfdbff;color:#101e33}
-.px-next{display:flex;flex-direction:column}
+.px-next{display:flex;flex-direction:column;justify-content:space-between}
 .px-row,.px-section{display:flex;justify-content:space-between;gap:12px;align-items:center}
 #tab-pulse h2{font:700 23px/1.25 var(--disp);letter-spacing:-.045em}
 .px-row{min-height:32px;margin-bottom:12px}
@@ -79,25 +76,23 @@ button{transition:background .18s,color .18s}
 .px-switch button:disabled{opacity:.25;cursor:default}
 .px-switch .px-ic,.px-close .px-ic{width:16px;height:16px}
 .px-session,#tab-pulse h3{display:flex;gap:11px;align-items:baseline;flex-wrap:wrap;line-height:1.25;font-size:18px;letter-spacing:-.028em;color:var(--muted);font-weight:500;margin:10px 0}
-.px-session{text-transform:lowercase}
 .px-card h3 b,.px-session b{font:500 clamp(37px,3.3vw,49px)/1.12 var(--font);color:var(--ink);letter-spacing:-.05em}
 .px-date,.px-section>span{font-size:13px;color:var(--muted)}
 #tab-pulse p,.px-note{color:var(--muted);font-size:15px;line-height:1.6}
 #tab-pulse .px-next p{color:#dce4f2;font-size:16px;letter-spacing:-.023em}
-.px-profile{height:75px;position:relative;margin:16px 0 40px;color:#bccce1}
+.px-profile{height:54px;position:relative;margin:16px 0 40px;color:var(--completed)}
 .px-profile svg{position:absolute;width:100%;height:100%;overflow:visible}
 .px-profile span{position:absolute;font-size:11px;color:var(--muted);top:100%;transform:translateX(-50%);white-space:nowrap}
 .px-profile .px-work{color:var(--ink);font-weight:600}
 .px-note strong,.px-insight strong{font-weight:600;color:var(--ink)}
-.px-section{margin:54px 0 32px;padding-top:38px;border-top:1px solid var(--rail)}
-#tab-pulse .px-section h2{font-size:32px;letter-spacing:-.04em}
-#tab-pulse .px-easy h2,#tab-pulse .px-mp h2{font:500 17px/1.3 var(--font);letter-spacing:-.025em}
+#tab-pulse .px-section h2{letter-spacing:-.04em}
+#tab-pulse .px-easy h2,#tab-pulse .px-mp h2{font:600 17px/1.3 var(--font);letter-spacing:-.025em}
 .px-mp{--tone:var(--heart)}
 .px-easy{--tone:var(--pace)}
 .px-help{color:var(--slate);border:0}
 .px-help .px-ic{width:18px}
 .px-mp,.px-easy{display:flex;background:var(--card);border-radius:var(--r);padding:var(--in);flex-direction:column}
-.px-mp p,.px-easy p{min-height:45px}
+.px-mp p,.px-easy p{min-height:3.2em}
 .px-insight{border-top:1px solid var(--rail);padding-top:17px;color:#c7cfda;line-height:1.6;font-size:14px;margin-top:auto}
 .px-legend{display:flex;font-size:11.5px;color:var(--muted);gap:18px;margin:20px 0 22px}
 .px-legend span{display:flex;gap:7px;align-items:center}
@@ -122,8 +117,8 @@ button{transition:background .18s,color .18s}
 .px-rest .px-row{margin-bottom:3px}
 .px-rest p{margin-bottom:24px}
 .px-review .px-row{margin-bottom:22px}
-.px-choice{position:relative;display:flex;align-items:center;gap:13px;font-size:13px;color:var(--ink);background:#ffffff06;border:1px solid var(--rail);padding:8px 14px;border-radius:10px}
-.px-choice select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;color-scheme:dark}
+.px-choice{position:relative;min-width:0;display:flex;align-items:center;gap:13px;font-size:13px;color:var(--ink);background:#ffffff06;border:1px solid var(--rail);padding:8px 14px;border-radius:10px}
+.px-choice select{position:absolute;max-width:100%;inset:0;min-width:0;width:100%;margin:0;padding:0;font-size:16px;appearance:none;overflow:clip;height:100%;opacity:0;cursor:pointer;color-scheme:dark}
 .px-choice .px-ic{width:15px;height:15px}
 #px-review-content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:6%;align-items:center}
 #tab-pulse #px-review-content h3{margin:0 0 10px;color:white;font-weight:600;font-size:23px;letter-spacing:-.04em}
@@ -143,22 +138,18 @@ button{transition:background .18s,color .18s}
 .px-dialog table{margin-top:14px}
 .px-close,.px-help{flex:none}
 .px-dialog{padding:26px;overflow-x:clip;overflow-y:auto;touch-action:pan-y pinch-zoom;background:#181c23;color:var(--ink);border:1px solid var(--rail);border-radius:18px}
-.px-review,.px-rest,#px-history{margin-top:44px;padding:38px 0 0;border-top:1px solid var(--rail)}
 .px-review .px-choice{border-radius:22px;min-height:42px}
 .px-rest .pr35{margin-top:28px}
-.px-rest .pr35-value b{font-weight:500;font-size:34px;letter-spacing:-.045em}
-.px-rest .pr35-trace{height:64px}
+.px-rest .pr35-value b{font-weight:500;font-size:30px;letter-spacing:-.045em}
 #px-history .ph>details>summary{font:700 23px var(--disp);letter-spacing:-.04em}
 #px-history .ph summary svg{display:none}
-#px-history .ph select{max-width:100%}
-.px-choice select{max-width:100%}
+#px-history .ph select{min-width:0;max-width:100%}
 
 /* Week summary, plan and archive */
 .stack{gap:0}
 #tab-weeks .card-hero{padding:0;background:none;border:none;border-radius:0}
-.day-strip{margin-bottom:0;gap:0;background:linear-gradient(120deg,#1a1e26,#15181e);padding:12px;border-radius:18px}
+.day-strip{gap:0}
 .day-strip .ds-pill{gap:6px;border:none;box-shadow:none;padding:12px 0;background:none;opacity:1;border-radius:12px}
-.day-strip .ds-pill.today{background:#263142;box-shadow:inset 0 0 0 1px #97bdff4a}
 .day-strip .ds-pill .ds-dow{color:var(--muted);font-size:12px;font-weight:500}
 .day-strip .ds-pill .ds-mi{font:500 22px var(--font);letter-spacing:-.05em}
 .day-strip .ds-pill .ds-dot{width:12px;height:12px;border:1px solid #ffffff46;background:transparent;border-radius:50%}
@@ -167,27 +158,23 @@ button{transition:background .18s,color .18s}
 .day-strip .ds-pill.rest{color:#939596}
 .day-strip .ds-pill.rest .ds-dot{border:none;height:1px;margin:5px 0 6px;border-radius:0;background:#939596}
 .sec-hd{padding:42px 0 18px}
-.sec-title{font-size:26px;letter-spacing:-.05em}
-.wk-card,.wk-card.is-cur,.drawer-btn{background:transparent;box-shadow:none;border:none;border-top:1px solid var(--rail);border-radius:0;margin:0}
-.drawer-btn{padding-inline:0}
-.wk-hd{padding:22px 0;grid-template-columns:minmax(0,1fr) auto auto}
+.wk-card,.drawer-btn{margin:0}
+.wk-hd{padding:17px 0;grid-template-columns:minmax(0,1fr) auto auto}
 .wk-hd-top{flex-wrap:wrap}
 .wk-name{font-size:18px;letter-spacing:-.03em}
 .wk-sub{font-size:14px;max-width:76ch}
 .wk-body{padding:0 0 20px;border-top:none}
-.wk-body .copy-btn{margin-top:14px}
 .wk-bar small{color:var(--muted);font-size:12px;white-space:nowrap}
-.wk-note{line-height:1.5}
 @media(min-width:861px){
   #tab-progress .chart-card .chart-top{flex:1;align-content:flex-start}
   #tab-progress .chart-card .chart-leg{min-height:32px}
   #tab-progress .chart-card .sleep-row{order:0;margin:0 0 16px}
 }
 .wk-bar{border:0;background:none;padding:0;margin:0 0 15px}
-.day-list{gap:0;background:var(--card);border-radius:14px;padding:0 20px}
+.day-list{gap:0;background:none;padding:0}
 .day-list .day-row{border:0;border-radius:0;background:none}
 .day-row+.day-row{border-top:1px solid var(--rail)}
-.day-btn{padding:18px 0;grid-template-columns:56px 24px minmax(0,1fr) auto;gap:16px}
+.day-btn{padding:14px 0;grid-template-columns:56px 24px minmax(0,1fr) auto;gap:16px}
 .day-ic,.day-row.is-done .day-ic,.day-row.is-key .day-ic{background:none}
 .day-row.is-done .day-ic{color:var(--completed)}
 .day-title{font-size:15px}
@@ -200,31 +187,21 @@ button{transition:background .18s,color .18s}
 .day-splits{padding-inline:0}
 .split-tbl{min-width:0}
 .split-tbl th{font-weight:500;font-size:12px}
-#tab-progress,#tab-ventura{padding-top:30px;gap:28px}
 #tab-progress>.card-hero{padding:10px 0 0;background:none;border:none}
 #tab-progress .sum-title{font-size:clamp(32px,4.4vw,56px);letter-spacing:-.045em;margin-block:8px 16px}
-.read-grid{gap:0;margin-top:28px;padding-block:24px;border-block:1px solid var(--rail)}
 .read-tile,.sl-tile,.blk-card,.check-card,.cp-card,.phase-card{border:0;background:none}
-.read-tile{padding:0 22px;border-radius:0}
-.read-tile:first-child{padding-left:0}
-.read-tile+.read-tile{border-left:1px solid var(--rail)}
 .chart-grid,.chart-card,.read-tile,.sl-tile{min-width:0}
-.chart-grid{gap:34px 5%}
 .chart-card{background:none;box-shadow:none;border:0;padding:0}
 .chart-top,.blk-hd{flex-wrap:wrap;gap:10px}
 .chart-top>div{flex:1 1 265px}
 .chart-card .pill,.blk-card .pill{white-space:normal}
-.chart-h{letter-spacing:-.035em;font-size:20px}
-.chart-wrap,.chart-readout{border:none;background:var(--card)}
-.chart-plain{font-size:14px}
+.chart-wrap,.chart-readout{border:none;background:none}
 .chart-readout{font-size:13px;color:#bec8d9;margin:0;border-radius:14px 14px 0 0;padding:14px 14px 0}
 .chart-wrap{border-radius:0 0 14px 14px}
 .chart-card .sleep-row{order:4;margin-top:16px}
-.blk-cards,.phase-grid,.cp-grid,.check-grid{background:var(--card);border-radius:16px}
-.blk-card.is-cur{background:#93bdff0b}
+.blk-cards,.phase-grid,.cp-grid,.check-grid{background:none;border-radius:0}
 #tab-ventura .goal-range{accent-color:var(--accent)}
 #tab-ventura .goal-range::-webkit-slider-thumb{background:var(--accent)}
-#tab-ventura .phase-card,#tab-ventura .cp-card{background:none;box-shadow:none}
 :is(.day-splits,.px-compare,.px-scroll,.ph-scroll){container-type:inline-size;max-width:100%;overflow:visible}
 table{overflow-wrap:anywhere}
 @container(max-width:650px){
@@ -252,134 +229,81 @@ table{overflow-wrap:anywhere}
 @media(max-width:960px){
   .px-switch{gap:1px}
   .px-switch button{width:30px}
-  .px-panel{min-width:0}
   .px-card .px-row{flex-wrap:wrap;gap:6px}
   .wk-bar{flex-wrap:wrap}
-  .px-week .pwc-total b{font-size:46px}
-  .px-next .px-profile{height:58px;margin-block:8px 34px}
+  .px-week .pwc-total b{font-size:28px}
   #tab-pulse .px-next :is(p,.px-note){font-size:14px}
   .day-btn{gap:10px}
 }
 @media(max-width:860px){
-  .topbar-in{height:60px}
+  .topbar-in{height:48px}
   .sync-pill{font-size:11px}
   .brand-name{font-size:17px}
   .day-strip .ds-pill .ds-mi{font-size:18px}
-  .read-tile,.read-tile+.read-tile{padding:15px 0;border:none;display:grid;grid-template-columns:1fr auto;align-items:center}
-  .read-tile+.read-tile{border-top:1px solid var(--rail)}
-  .read-s{grid-column:1/-1}
-  .read-grid{padding:0}
-  .chart-grid{gap:32px}
 }
 @media(max-width:760px){
   .sum-kicker{font-size:12px;letter-spacing:0;gap:6px}
   #tab-progress .sum-kicker:has(.dates) .sep{display:none}
-  #tab-progress .sum-kicker{align-items:flex-start;flex-flow:column;gap:4px;color:var(--accent-hi)}
-  #tab-ventura .c-pill{font-size:12px}
   .px-plot button span{white-space:nowrap}
-  .px-pair,#px-review-content{grid-template-columns:minmax(0,1fr);gap:32px}
-  .px-review,.px-rest,#px-history,.px-section{margin-top:34px;padding-top:28px}
-  .px-week .pwc-plot{height:145px}
-  #tab-pulse .px-section h2{font-size:26px}
-  .px-section{margin-bottom:16px}
+  #px-review-content{grid-template-columns:minmax(0,1fr)}
   #tab-pulse h2{font-size:21px}
-  .px-week .pwc-total b{font-size:46px}
-  .px-week .pwc-status{margin-bottom:10px}
   #tab-pulse p,.px-note{font-size:14px}
-  .px-week>.volume{padding:18px;border-radius:16px}
   .px-session,#tab-pulse h3{gap:6px 9px;font-size:16px}
   .px-switch span{min-width:74px;font-size:11px}
   .px-switch button{width:28px}
   .px-row{min-height:30px;margin-bottom:6px}
   .px-legend{font-size:11px;gap:8px 12px;flex-wrap:wrap}
-  .px-plot{margin-right:18px}
-  .px-plot button span{font-size:11px}
-  .px-readout{font-size:11px}
-  .px-review .px-row{margin-bottom:16px}
   .px-review .px-choice{padding:7px 10px;gap:4px;font-size:12px;min-height:36px}
   .px-card h3 b,.px-session b{font-size:36px}
   .px-dialog{padding:18px}
   .px-scroll table{font-size:12px}
   .px-scroll th,.px-scroll td{padding:8px 4px}
   .px-profile span{font-size:10px}
-  .px-rest .pr35-value b{font-size:30px}
-  .day-strip{padding:6px;border-radius:12px}
   .day-strip .ds-pill{border-radius:8px;gap:5px}
   .day-strip .ds-pill .ds-mi{font-size:14px}
   .day-strip .ds-pill .ds-dow{font-size:11px}
-  .sec-hd{padding-top:30px}
-  .sec-title{font-size:22px}
   #tab-weeks .sec-sub{display:none}
-  .wk-hd{gap:12px 8px;padding-block:18px;grid-template-columns:minmax(0,1fr) 22px}
+  .wk-hd{gap:6px 8px;padding-block:12px;grid-template-columns:minmax(0,1fr) 22px}
   .wk-hd>div:first-child{grid-column:1/3}
   .wk-mi{text-align:left;display:flex;align-items:center;gap:12px}
-  .wk-sub{margin-top:7px}
   .wk-hd .wk-hd-top{justify-content:space-between}
   .wk-bar{margin-top:0}
-  .wk-name{font-size:15px}
-  .wk-sub{font-size:13px}
   .wk-bar{flex-direction:column;align-items:flex-start}
-  .wk-mi{font-size:15px}
-  .day-list{padding-inline:15px}
   .day-btn{grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
   .day-btn .day-main{grid-area:2/1/3/-1}
   .day-btn .day-date{grid-area:1/2;display:flex;gap:5px;align-items:center}
   .day-btn .day-ic{grid-area:1/1;width:17px}
   .day-btn .day-right{grid-area:1/3}
   .day-btn .day-pace{font-size:11px}
-  .day-title{font-size:14px}
   .chart-top>div{flex-basis:100%}
 }
-@media(max-width:390px){
-  .px-week .pwc-total b{font-size:41px}
-  .px-week .pwc-total{font-size:15px;gap:6px}
-  .px-week .pwc-status{font-size:12px}
-  .px-week .pwc-legend{display:grid;gap:4px;font-size:11px}
-  .px-switch button{width:25px}
-  .px-switch span{font-size:10px}
-}
-
 /* The overview keeps today's training, the weekly goal and the race together. */
-.today-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:30px 0 21px}
-.today-head h1,.race-hero h1{font:700 clamp(34px,3.5vw,48px)/1.1 var(--disp);letter-spacing:-.046em}
+.today-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:22px 0 14px}
+.today-head h1,.race-hero h1{font:700 clamp(29px,2.65vw,36px)/1.1 var(--disp);letter-spacing:-.046em}
 .today-head>span{color:var(--muted);font-size:16px;font-weight:500}
 .today-head .sum-kicker{margin-bottom:7px}
 #go-pulse{align-self:flex-end}
 #go-pulse:hover,.px-link:hover{color:var(--ink)}
 .widget{min-width:0;isolation:isolate;position:relative;background:var(--card);border-radius:var(--r);padding:var(--in);text-align:left}
 button.widget{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;transition:filter .18s,transform .18s}
-button.widget:hover{filter:brightness(1.14)}
+@media(hover:hover){button.widget:hover{filter:brightness(1.1)}}
 button.widget:active{transform:scale(.98)}
-.px-week,.week-home{display:grid;grid-template-columns:1fr 1fr 2.4fr;grid-template-areas:'miles race chart' 'run run chart';gap:var(--g);align-items:stretch}
-.px-go{grid-area:miles}
+.px-week,.week-home{display:grid;gap:var(--g);align-items:stretch}
 .px-race{grid-area:race}
 .px-next{grid-area:run}
-.volume{grid-area:chart;display:flex;flex-direction:column;justify-content:space-between}
-.widget-title,#tab-pulse .px-week h2,.gain-k,.week-volume h2{display:flex;align-items:center;gap:6px;letter-spacing:-.025em;font:600 18px/1.2 var(--font)}
-.widget-title{justify-content:space-between}
-.widget-title svg{color:#80838d;width:15px}
-.px-go{background:linear-gradient(140deg,#192435,#151920 85%)}
-.px-go .widget-title,.week-volume h2{color:#96c9ff}
+.volume{grid-area:chart;display:flex;flex-direction:column;justify-content:flex-start}
+.widget-title,#tab-pulse .px-week .widget h2,.gain-k,.week-volume h2{display:flex;align-items:center;gap:6px;letter-spacing:-.025em;font:600 18px/1.2 var(--font)}
+.week-volume h2{color:var(--route)}
 .mileage-ring{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:1;font-size:13px;color:#c8d7ed;letter-spacing:-.015em;line-height:1.3}
 .mileage-ring svg{position:absolute;inset:0;height:100%;width:100%}
 .mileage-ring strong{font-size:32px;letter-spacing:-.05em;color:var(--ink);line-height:1.15;font-weight:650}
 .mileage-ring strong small{font-size:.65em}
 
-.px-go .mileage-ring{margin:12px auto 0;width:min(146px,94%)}
-.px-race{background:#0e1826}
-.px-race .valley{order:0;position:relative;transform:none;top:auto;width:134%;margin:auto -17%;color:#aadaff;mix-blend-mode:screen;mask-image:linear-gradient(transparent,#000 20%,#000 83%,transparent)}
-.px-race .v-track{stroke-width:2}
-.px-race .v-pin{font-size:0;padding-bottom:0}
-.px-race .v-pin:before{width:8px;height:8px;left:-4px;bottom:-4px;border-width:2px;box-shadow:0 0 0 2px #0004}
-.race-days{color:#c0cddd;font-size:14px;line-height:1.5;margin-top:3px}
-.race-target{display:flex;gap:4px 10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
-.race-target b{font-size:23px;font-weight:600;letter-spacing:-.04em;line-height:1.15}
-.race-target small{color:#c2d2e6;font-size:14px;line-height:1.2}
-.px-next,#sum-gain{background:radial-gradient(ellipse at 0 0,#70d6b316,transparent 72%),#161b1b}
+.px-short{display:none}
 #tab-pulse .px-next h2,.gain-k,.px-next .px-link{color:#83e1ba}
 .run-mark{width:23px;height:23px;flex-shrink:0}
 .px-next .px-row,.volume .px-row{margin-bottom:4px;min-height:28px}
-.px-next .px-session{text-transform:none;gap:10px;margin:8px 0 4px;font-size:17px}
+.px-next .px-session{gap:10px;margin:9px 0;font-size:17px}
 .px-session b{font-size:41px;font-weight:600}
 .px-session b small{font-size:.68em;font-weight:500}
 .px-next .px-profile{height:54px;margin:12px 0 34px;color:#80dcb9}
@@ -391,17 +315,9 @@ button.widget:active{transform:scale(.98)}
 #tab-pulse .volume h2{color:var(--ink)}
 .px-week .volume .px-switch{gap:3px}
 .volume .pwc-status b{margin-right:8px}
-.volume.current-week .pwc-head{padding-top:18px;justify-content:flex-start}
 .volume.current-week .pwc-total{display:none}
 .volume.current-week .pwc{display:flex;flex-direction:column}
 .volume.current-week .pwc-status{order:-1;margin-block:8px 0;font-size:14px}
-.volume.current-week .pwc-status b{display:block;color:var(--ink);font-weight:600;font-size:clamp(31px,3.2vw,47px);line-height:1.3;margin-bottom:4px;letter-spacing:-.045em}
-.volume .pwc-plot{height:clamp(208px,19vw,264px)}
-.px-week .pwc-scrub{margin-top:17px}
-.px-week .pwc-legend{font-size:12px;gap:18px}
-#tab-pulse .px-section{margin:36px 0 17px;padding:0;border:none}
-#tab-pulse .px-section h2{font-size:28px}
-#tab-pulse .px-easy h2,#tab-pulse .px-mp h2{font-weight:600}
 .px-review,.px-rest,#px-history{margin-top:var(--g);padding:var(--in);background:var(--card);border:none;border-radius:var(--r)}
 .px-review .px-choice{background:#ffffff0b;border:none}
 .px-rest .pr35-trace{height:75px}
@@ -415,14 +331,12 @@ button.widget:active{transform:scale(.98)}
 .week-home{grid-template-columns:1.18fr 1fr;grid-template-areas:'miles run' 'metrics metrics'}
 .week-main{grid-area:miles;display:flex;flex-direction:column;justify-content:space-between}
 .week-volume{display:flex;align-items:center;gap:clamp(18px,3vw,44px)}
-#week-ring{width:clamp(112px,11vw,155px)}
 .week-main .sum-mi{font:600 clamp(35px,4vw,54px)/1.05 var(--disp);letter-spacing:-.048em;margin:7px 0}
 .week-main .sum-mi .of{font-weight:500;font-size:.55em;letter-spacing:-.045em}
 .week-main .sum-mi-sub{font-size:15px;letter-spacing:0;color:var(--muted)}
-.week-main .day-strip{margin:16px -6px -6px;padding:0;background:none}
-.week-main .ds-pill{gap:4px;padding-block:9px}
+.week-main .day-strip{margin:11px -6px -6px;padding:0;background:none}
+.week-main .ds-pill{gap:3px;padding-block:7px}
 .week-main .day-strip .ds-pill .ds-mi{font-size:18px}
-.week-main .ds-pill.today{box-shadow:none;background:#32343b}
 #sum-gain{grid-area:run;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
 .gain-k{margin-bottom:14px}
 .gain-k time{margin-left:auto;font:400 14px var(--font);color:var(--muted);letter-spacing:0}
@@ -440,10 +354,12 @@ button.widget:active{transform:scale(.98)}
 .race-hero{position:relative;isolation:isolate;display:grid;align-content:center;min-height:clamp(310px,26vw,390px)}
 .race-hero h1{margin:12px 0 20px}
 .race-text p{font-size:15px;line-height:1.6;color:#bfc3cc}
-.race-text #explorer{display:inline-flex;gap:8px;align-items:center;padding:12px 20px;color:#111318;background:var(--ink);border-radius:32px;text-decoration:none;margin-top:20px;font-size:14px;font-weight:600}
+.race-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:15px}
+.race-actions :is(#explorer,#race-count){display:inline-flex;justify-content:center;align-items:center;gap:8px;border-radius:999px;min-height:44px;padding:0 16px;font-size:13px;font-weight:600}
+.race-actions #explorer{color:#10141a;background:var(--ink);text-decoration:none}
+.race-actions #explorer span,.race-actions #explorer svg{display:block;line-height:16px}
+.race-actions #race-count{font-weight:500;line-height:16px;background:var(--accent-soft);color:var(--accent-hi)}
 #tab-ventura .card{border:0;border-radius:var(--r);padding:var(--in)}
-#tab-ventura .goal-time{letter-spacing:-.05em;font-weight:600;margin-top:6px}
-#tab-ventura .sec-hd{padding-top:12px}
 #tab-ventura,#tab-progress{gap:var(--g)}
 #tab-progress .chart-grid{gap:var(--g)}
 #tab-progress .chart-card{background:var(--card);padding:var(--in);border-radius:var(--r)}
@@ -454,187 +370,583 @@ button.widget:active{transform:scale(.98)}
 #tab-progress>.card:last-child{border:none;border-radius:var(--r);padding:var(--in)}
 .sl-tile{padding-inline:3px}
 @media(min-width:761px) and (max-width:1020px){
-  .px-week{grid-template-columns:1fr 1fr 2fr}
-  .px-week .widget{padding:17px}
-  .px-week .pwc-plot{height:205px}
-  .px-week .px-row{flex-wrap:wrap}
   .mileage-ring strong{font-size:24px}
-  .race-target{flex-direction:column}
   .week-home{grid-template-columns:1.1fr 1fr}
   .week-main .day-strip .ds-pill .ds-mi{font-size:15px}
 }
 @media(max-width:760px){
-  :root{--pad:16px;--g:13px;--r:20px;--in:18px}
-  .today-head{padding:18px 2px 16px;align-items:baseline}
-  .today-head h1{font-size:33px}
-  .today-head>span{font-size:15px}
   .sum-kicker{font-size:12px;gap:6px}
   .today-head .sum-kicker{margin-bottom:5px}
   .today-head #go-pulse{font-size:14px}
-  .px-week{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:'miles race' 'run run' 'chart chart'}
-  .px-go,.px-race{padding:15px 16px}
-  .widget-title,#tab-pulse .px-week h2,.gain-k,.week-volume h2{font-size:16px}
-  .px-go .mileage-ring{width:clamp(92px,29vw,135px);margin:auto;padding-top:2px}
-  .px-go .widget-title{margin-bottom:8px}
   .mileage-ring strong{font-size:clamp(22px,6.8vw,29px)}
   .mileage-ring{font-size:12px}
-  .px-race .valley{width:min(calc(100% + 28px),232px);align-self:center;margin:auto 0}
-  .race-days{margin-top:2px;font-size:13px}
-  .race-target{gap:3px 6px}
-  .race-target b{font-size:19px}
-  .race-target small{font-size:13px}
-  .px-next .px-session{margin:3px 0 5px}
-  .px-next .px-session b{font-size:36px}
-  .px-next .px-profile{height:43px;margin:10px 0 30px}
-  .px-next .px-link{margin:6px 0 -3px}
-  #tab-pulse .px-next p{font-size:15px}
-  #tab-pulse .px-next .px-note{font-size:14px}
-  .px-week .pwc-plot{height:168px}
-  .px-week .pwc-scrub{margin-top:6px}
-  .px-week .pwc-status{font-size:13px}
-  .volume.current-week .pwc-status{font-size:13px}
-  .volume.current-week .pwc-legend{font-size:11px;display:flex}
-  .volume.current-week .pwc-head{padding-top:12px}
-  .px-week .px-switch button{width:28px}
-  .px-week .px-switch span{font-size:12px}
-  .px-pair{gap:var(--g)}
-  #tab-pulse .px-section{margin:26px 0 14px}
-  #tab-pulse .px-section h2{font-size:23px}
-  #tab-pulse .px-review h2,#tab-pulse .px-rest h2,#px-history .ph>details>summary{font-size:19px}
-  .px-easy,.px-mp{padding-top:13px}
   .px-choice{max-width:100%}
   .week-home{grid-template-columns:minmax(0,1fr);grid-template-areas:'miles' 'run' 'metrics'}
-  #week-ring{width:clamp(92px,26vw,120px)}
-  .week-volume{gap:22px}
-  .week-main .sum-mi{font-size:35px}
-  .week-main .sum-mi-sub{font-size:14px}
-  .week-main .day-strip{margin-top:12px}
-  .week-main .day-strip .ds-pill .ds-mi{font-size:15px}
-  #sum-gain{gap:16px}
-  .gain-k{margin-bottom:8px}
-  .gain-k time{font-size:13px}
-  .next-plan p{font-size:21px}
-  #sum-gain h3{font-size:14px}
-  .gain-p{font-size:14px}
-  .m-tile{padding:14px 11px}
-  .metric-grid{gap:9px}
-  .m-k{gap:3px;font-size:12px}
   .m-k svg{width:14px;height:14px}
-  .m-v{font-size:23px}
-  .m-v .unit,.m-s{font-size:11px}
-  .race-hero{display:flex;flex-direction:column;align-items:stretch;gap:14px}
   .race-hero .valley{width:100%;position:relative;transform:none;top:auto}
   #race-map{order:-1}
-  .race-hero h1{margin:7px 0 10px;font-size:32px}
-  .race-hero .sum-kicker{font-size:13px}
-  .race-hero #explorer{margin-top:14px}
-  .race-text p{font-size:14px}
-  #tab-ventura{padding-top:14px}
-  .px-plot{margin-inline:37px 9px}
-  .px-grid span{right:calc(100% + 8px)}
 }
 @media(max-width:370px){
-  :root{--pad:12px;--g:10px;--r:18px;--in:15px}
-  .px-go,.px-race{padding:12px}
-  .px-week .volume .px-switch{gap:0}
-  .px-week .px-switch span{font-size:11px}
-  #tab-pulse .px-week h2,.widget-title{font-size:15px}
-  .today-head h1{font-size:28px}
   .m-k svg{display:none}
-  .m-s,.m-v .unit{font-size:10px}
-  .m-tile{padding-inline:10px}
-  .race-target b{font-size:17px}
-  .race-target small{font-size:12px}
-  .px-week .volume .pwc-legend{font-size:10px}
-  .px-week .volume .pwc-status{font-size:12px}
   .px-choice span{font-size:11px}
-  #tab-pulse .px-review h2{font-size:17px}
-  .px-next .px-row .px-date{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 
-/* On a wide screen the course tile expands into the full training timeline. */
-.race-road,.road-wide{display:none}
-.patterns-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:28px 0 14px}
-.patterns-head span{font-size:13px;color:var(--muted);text-align:right}
-.patterns-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g)}
-.patterns article{padding:var(--in);border-radius:var(--r);background:var(--card)}
-#tab-pulse .patterns h3{font-size:17px;font-weight:600;letter-spacing:-.02em;color:var(--ink);margin:0 0 16px}
-.bars{height:152px;display:flex;position:relative;margin:26px 0 0 29px;background:linear-gradient(to bottom,#ffffff17 1px,transparent 1px) 0 0/100% 50%;border-bottom:1px solid var(--rail)}
-.bar-scale{position:absolute;inset:-6px calc(100% + 7px) -6px auto;display:flex;flex-direction:column;justify-content:space-between;color:var(--muted);font-size:10px;line-height:12px;text-align:right}
-.bar-week{display:none}
-#tab-pulse .patterns .bar-foot{margin-top:10px;font-size:12px;line-height:1.45}
+/* A single race timeline for every screen. Labels stay inside the track
+   at the start and finish, with the marker kept on the actual date. */
+.px-week{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"race race" "chart run" "history history"}
+.quick-stats,.road-short{display:none}
+button.px-race{
+  display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 75px auto;
+  padding:var(--in) calc(var(--in) + 3px)
+}
+.px-race .widget-title{grid-area:1/1;font-size:20px;letter-spacing:-.035em}
+.px-race .widget-title svg{color:var(--accent-hi);width:17px}
+.race-days{grid-area:1/2;color:#bddafb;font-size:14px;font-weight:500;align-self:center}
+.race-road{position:relative;grid-area:2/1/3/3;margin-inline:5px;--axis:34px;--stroke:5px}
+.road-line{position:absolute;left:0;right:0;top:var(--axis);height:var(--stroke);background:#414855;border-radius:5px}
+.road-run{display:block;border-radius:inherit;height:100%;background:linear-gradient(90deg,#4f8eec,#8cd7ff);position:relative}
+.road-run:after,.road-stop:before{content:'';position:absolute;background:#edf8ff;border-radius:50%;width:10px;height:10px;right:0;top:50%;transform:translate(50%,-50%)}
+.road-run:after{box-shadow:0 0 0 4px #75bcff40;z-index:1}
+.road-stop{position:absolute;top:var(--axis);height:var(--stroke);color:#bbc2cf;white-space:nowrap;font-size:12px}
+.road-stop:before{width:8px;height:8px;background:#9aabbd}
+.road-stop>span{position:absolute;top:13px;transform:translateX(-50%)}
+.road-stop:nth-child(2)>span{transform:none;left:-4px}
+.road-stop:nth-child(4)>span{transform:translateX(-100%);margin-left:4px}
+.road-stop:nth-child(4):before{background:var(--completed)}
+.road-today{position:absolute;top:calc(var(--axis) - 27px);margin-left:-42px;width:84px;text-align:center;color:#a7d4ff;font-size:12px;font-weight:600}
+.race-target{grid-area:3/1/4/3;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.race-target>span{font-size:13px;color:var(--muted);line-height:1.35}
+.race-target>span+span{border-left:1px solid var(--rail);padding-left:20px}
+.race-target b,.quick-stats b{display:block;font-weight:600;font-size:24px;line-height:1.12;letter-spacing:-.04em;margin-top:4px;color:var(--ink)}
+.race-target small,.quick-stats small{font-weight:500;font-size:.7em;letter-spacing:-.025em;color:#d4d7df}
+.px-week .volume .pwc-plot{height:154px}
+.volume .pwc{position:relative}
+.volume.current-week .pwc-head{position:absolute;top:9px;right:0;padding:0}
+.volume.current-week .pwc-status b{display:block;width:fit-content;font-size:33px;font-weight:600;line-height:1.3;margin-bottom:4px;color:var(--ink);letter-spacing:-.045em}
+.volume .pwc-status span{font-size:13px}
+.volume .pwc-status{margin-bottom:0}
+.px-week .pwc-scrub{margin-top:8px}
+#tab-pulse .px-section h2,#tab-pulse .patterns-head h2{font-size:22px}
+#tab-pulse .px-section{margin:26px 0 12px;padding:0;border:0}
 
-/* One silhouette per week with room for the value marker above it. */
-.bars{touch-action:pan-y pinch-zoom;gap:0;isolation:isolate}
-.bars button{flex:1;display:flex;justify-content:center;align-items:flex-end;position:relative;min-width:0;border-radius:9px}
-.bars .column{display:block;position:relative;width:79%;max-width:38px;border-radius:10px 10px 4px 4px;filter:saturate(.94) brightness(.91);transition:filter .22s,box-shadow .22s}
-.bars .column:before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#ffffff19,transparent 28%,#00143624);box-shadow:inset 0 1px #ffffff26}
-.bars button[aria-pressed=true] .column{filter:brightness(1.11);box-shadow:0 0 14px color-mix(in srgb,var(--peak) 21%,transparent)}
-.bars .column:after{content:'';position:absolute;width:6px;height:6px;top:-11px;left:50%;background:var(--peak);border-radius:50%;transform:translateX(-50%);opacity:0;transition:opacity .18s}
+/* Three views of the same weeks. The available button width is larger
+   than the colored area, with a second way to step through weeks. */
+.patterns{grid-area:history;min-width:0}
+.patterns-head{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:6px 0 8px}
+.bar-switch,.bar-switch button{display:flex;align-items:center;justify-content:center}
+.bar-switch{margin-right:-6px}
+.bar-switch span{font-size:13px;color:#c9d3e2;text-align:center;width:12.2em;line-height:1.4}
+.bar-switch button{width:36px;height:36px;border-radius:50%;color:var(--accent-hi)}
+.bar-switch button:disabled{color:#636871;cursor:default}
+.bar-switch button:enabled:hover{background:#ffffff0d}
+.bar-switch svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.patterns-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g)}
+.patterns article{min-width:0;padding:var(--in);border-radius:var(--r);background:var(--card);--axis-space:27px}
+#tab-pulse .patterns h3{font-size:17px;font-weight:600;letter-spacing:-.025em;color:var(--ink);margin:0}
+.bars{height:142px;display:flex;position:relative;margin:22px 0 0 var(--axis-space);background:linear-gradient(to bottom,#ffffff17 1px,transparent 1px) 0 0/100% 50%;border-bottom:1px solid var(--rail);touch-action:pan-y pinch-zoom;isolation:isolate}
+.bar-scale{position:absolute;inset:-6px calc(100% + 6px) -6px auto;display:flex;flex-direction:column;justify-content:space-between;color:var(--muted);font-size:10px;line-height:12px;text-align:right}
+.bars button{flex:1;display:flex;justify-content:center;align-items:flex-end;position:relative;min-width:0;border-radius:4px}
+/* A single paint overlay avoids a separate filter layer per week on WebKit. */
+.bars .column{display:block;position:relative;width:67%;max-width:13px;border-radius:3px 3px 1.25px 1.25px;transition:box-shadow .15s}
+.bars .column:before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#ffffff14,transparent 27%,#0014361b),#07101e0f;box-shadow:inset 0 1px #ffffff24}
+.bars button[aria-pressed=true] .column{box-shadow:0 0 10px color-mix(in srgb,var(--peak) 20%,transparent)}
+.bars button[aria-pressed=true] .column:before{background:linear-gradient(180deg,#ffffff39,#ffffff06 65%,#0014360d)}
+.bars .column:after{content:'';position:absolute;width:5px;height:5px;top:-9px;left:50%;background:var(--peak);border-radius:50%;transform:translateX(-50%);opacity:0;transition:opacity .15s}
 .bars button[aria-pressed=true] .column:after{opacity:1}
-.bars button[aria-pressed=true]:empty:after{content:'';background:#8e929a;width:7px;height:2px;border-radius:2px}
-.bar-dates{margin:6px 0 10px 29px;font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
-.bar-key{display:flex;gap:4px 11px;flex-wrap:wrap;align-items:center;font-size:12px;color:#cdd1db;line-height:1.55}
+.bars button[aria-pressed=true]:empty:after{content:'';background:#8e929a;width:6px;height:2px;border-radius:2px}
+.bar-dates{margin:5px 0 10px var(--axis-space);font-size:11px;color:var(--muted);display:flex;justify-content:space-between}
+.bar-key{display:flex;gap:4px 11px;flex-wrap:wrap;align-items:center;font-size:12px;color:#c8cbd4;line-height:1.5}
 .bar-key span{display:flex;gap:5px;align-items:center}
-.bar-key i{width:7px;height:7px;border-radius:50%}
-@media(min-width:900px){
-  #tab-pulse{--r:15px;--g:14px;--in:20px}
-  #tab-pulse .today-head{padding:22px 0 15px}
-  #tab-pulse h1{font-size:32px}
-  .px-week{grid-template-columns:1.18fr 1fr;grid-template-areas:"race race" "chart run"}
-  .px-go,.px-race .valley{display:none!important}
-  .px-race{background:linear-gradient(110deg,#171e27,#15171c 75%);padding:18px 24px;display:grid!important;grid-template-columns:1fr auto;grid-template-rows:auto 80px auto}
-  .px-race .widget-title{justify-content:flex-start;grid-area:1/1;font-size:20px;letter-spacing:-.04em}
-  .px-race .widget-title svg{color:var(--accent-hi);width:18px;margin-left:3px}
-  .px-race .race-days{grid-area:1/2;color:#bbd7f9}
-  .race-road{display:block;position:relative;margin:0 5px;grid-area:2/1/3/3}
-  .road-wide{display:block}
-  .road-line{position:absolute;left:0;right:0;top:36px;height:5px;background:#3f4652;border-radius:4px}
-  .road-run{display:block;border-radius:5px;height:100%;background:linear-gradient(90deg,#557fdb,#87d8ff);position:relative}
-  .road-run:after,.road-stop:before{content:'';position:absolute;background:#eaf4ff;border-radius:50%;width:10px;height:10px;right:-5px;top:-2.5px}
-  .road-run:after{box-shadow:0 0 0 5px #75bcff40}
-  .road-stop{position:absolute;top:36px;color:#bdc4cf;white-space:nowrap;font-size:12px}
-  .road-stop:before{width:9px;height:9px;background:#9aabbd;top:-2px}
-  .road-stop span{display:block;position:absolute;top:13px;transform:translateX(-50%)}
-  .road-stop:nth-child(2) span{transform:none;left:-4px}
-  .road-stop:nth-child(4) span{transform:translateX(-100%);margin-left:4px}
-  .road-stop:nth-child(4):before{background:var(--completed)}
-  .road-today{position:absolute;top:8px;transform:translateX(-50%);font-size:12px;color:#a5d3ff;font-weight:600}
-  .race-target{grid-area:3/1/4/3;display:grid;grid-template-columns:repeat(4,1fr);padding-top:4px;gap:12px}
-  .race-target>span{font-size:13px;color:var(--muted)}
-  .race-target>span+span{border-left:1px solid var(--rail);padding-left:24px}
-  .race-target b,.race-target small{display:block;font-weight:600;font-size:24px;line-height:1.15;letter-spacing:-.038em;margin-top:5px;color:var(--ink)}
-  .px-week .volume .pwc-plot{height:154px}
-  .volume{justify-content:flex-start}
-  .volume .pwc{position:relative}
-  .volume.current-week .pwc-head{position:absolute;top:9px;right:0;padding:0}
-  .volume.current-week .pwc-status b{font-size:34px}
-  .volume .pwc-status span{font-size:13px}
-  .volume .pwc-status{margin-bottom:0}
-  .px-week .pwc-scrub{margin-top:8px}
-  #tab-pulse .px-next{justify-content:space-between}
-  .px-next .px-session{margin-block:9px}
-  #tab-pulse .px-section h2,#tab-pulse .patterns-head h2{font-size:22px}
-  #tab-pulse .px-section,.patterns-head{margin:26px 0 12px}
+.bar-key b{color:var(--ink);font-weight:550}
+.bar-key i{width:7px;height:7px;flex:none;border-radius:50%}
+#tab-pulse .patterns .bar-foot{margin-top:9px;font-size:12px;line-height:1.45}
+
+@media(max-width:960px){
+  .px-week .pwc-legend{gap:9px;font-size:11px}
+  .volume.current-week .pwc-status b{font-size:28px}
+  .race-target>span+span{padding-left:12px}
+  #tab-pulse .patterns h3{font-size:15px}
+  .patterns article{padding:14px}
+  .bars{height:117px}
 }
-@media(max-width:899px){
-  .patterns-grid{grid-template-columns:1fr}
-  #tab-pulse .patterns-head h2{font-size:20px}
-  .patterns-head span{font-size:12px;max-width:53%}
-  .patterns article{padding:16px}
-  .patterns .bars{height:138px}
-  .patterns-head span{display:none}
-  .bar-week{display:block;font-size:12px;margin-block:4px;color:var(--muted)}
-  .px-race .race-target{flex-wrap:wrap;align-items:baseline;line-height:1}
+@media(max-width:760px){
+  :root{--pad:clamp(10px,2.8vw,18px);--g:clamp(7px,1.8vw,11px);--in:clamp(12px,3.25vw,16px)}
+  html{scroll-padding-top:calc(58px + env(safe-area-inset-top))}
+  .topbar-in{height:44px}
+  .brand{gap:6px}
+  .brand-mark{width:24px}
+  .brand-name{font-size:15px}
+  .today-head{padding:11px 1px 9px}
+  .today-head h1,.race-hero h1,#tab-progress .sum-title{font-size:25px;letter-spacing:-.042em}
+  .today-head>span{font-size:12px}
+  .px-week{grid-template-columns:minmax(0,1fr);grid-template-areas:'race' 'stats' 'run' 'history' 'chart'}
+  .road-wide{display:none}
+  .road-short{display:inline}
+  button.px-race{padding:var(--in);grid-template-rows:auto 58px auto}
+  .px-race .widget-title{font-size:16px;gap:2px}
+  .px-race .widget-title svg{width:14px}
+  .race-days{font-size:12px}
+  .race-road{--axis:25px;--stroke:4px;margin-inline:3px}
+  .road-run:after{width:8px;height:8px;box-shadow:0 0 0 3px #75bcff40}
+  .road-stop{font-size:10.5px}
+  .road-stop:before{width:6px;height:6px}
+  .road-stop>span{top:9px}
+  .road-stop:nth-child(2)>span span,.road-stop:nth-child(4)>span span{display:none}
+  .road-today{font-size:10.5px;top:calc(var(--axis) - 21px)}
+  .race-target{grid-template-columns:1fr .96fr 1.05fr 1.13fr;gap:4px}
+  .race-target>span{font-size:clamp(10px,2.75vw,12px);letter-spacing:-.02em}
+  .race-target>span+span{padding-left:clamp(6px,2vw,12px)}
+  .race-target b{font-size:clamp(16px,4.55vw,21px);margin-top:3px}
+  .quick-stats{display:grid;grid-area:stats;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g)}
+  .quick-stats button{padding:10px clamp(8px,2.75vw,14px);line-height:1.35;color:#ced0da}
+  .quick-stats button>span:first-child{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:500;letter-spacing:-.015em}
+  .quick-stats .px-ic{height:12px;width:12px;color:#9398a4}
+  .quick-stats button>span:last-child{font-size:11.5px;color:var(--muted)}
+  .quick-stats b{font-size:clamp(20px,5.5vw,25px);margin:3px 0 2px}
+  .quick-stats button:first-child>span:first-child{color:var(--route)}
+  .quick-stats button:nth-child(2)>span:first-child{color:var(--sleep)}
+  .quick-stats button:last-child>span:first-child{color:var(--heart)}
+  .run-mark{width:17px;height:17px}
+  #tab-pulse .px-week .widget h2,.gain-k,.week-volume h2{font-size:15px;gap:5px}
+  #tab-pulse .px-next h3{grid-column:1/-1;margin:2px 0}
+  #tab-pulse .px-next{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 12px;padding-block:10px}
+  .px-next .px-row{grid-area:1/1/2/-1;margin:0 17px 0 0;min-height:20px}
+  .px-next .px-date{font-size:12px}
+  .px-next .px-session{grid-area:2/1;gap:7px;font-size:14px;margin:1px 0 2px}
+  .px-next .px-session b{font-size:24px}
+  .px-next .px-profile{grid-area:2/2;justify-self:end;width:min(95%,190px);height:24px;margin:0}
+  .px-next .px-profile span,.px-next .px-link span{display:none}
+  .px-next .px-profile path{stroke-width:1.7}
+  #tab-pulse .px-next p,.px-next .px-note{grid-column:1/-1;line-height:1.35;font-size:13px}
+  #tab-pulse .px-next .px-note{font-size:12px}
+  .px-next .px-link{margin:0;min-height:0;grid-area:1/2;width:20px;height:20px;justify-self:end}
+  .px-next .px-link svg{position:absolute;right:9px;top:12px}
+  .px-next .px-link:focus-visible{outline:0}
+  .px-next .px-link:focus-visible:before{outline:2px solid currentColor;outline-offset:1px}
+  .patterns-head{margin:0 -2px 4px 2px}
+  #tab-pulse .patterns-head h2,#tab-pulse .px-section h2{font-size:18px}
+  .bar-switch span{font-size:11.5px;padding:0}
+  .bar-switch button{height:36px;width:34px}
+  .patterns-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .patterns article{--axis-space:23px;padding:11px}
+  #tab-pulse .patterns h3{font-size:14px}
+  .patterns article:first-child{grid-column:1/-1;display:grid;grid-template-columns:auto 1fr;align-items:center;row-gap:0}
+  .patterns article:first-child .bar-key{grid-area:1/2;justify-content:end;gap:4px;font-size:11.5px}
+  .patterns article:first-child .bars,.patterns article:first-child .bar-dates{grid-column:1/-1}
+  .bars{height:clamp(72px,19vw,104px);margin-top:14px}
+  .patterns article:first-child .bars{height:clamp(76px,20.5vw,112px)}
+  .bar-scale{right:calc(100% + 4px)}
+  .bar-dates{margin-block:4px 0;font-size:10px}
+  .patterns article:not(:first-child) .bar-dates span:nth-child(2){display:none}
+  .patterns article:not(:first-child) .column{width:73%;border-radius:2px 2px 1px 1px}
+  .patterns article:not(:first-child) .bar-key{display:grid;margin-top:6px;gap:2px;font-size:11.5px}
+  .bar-key span{gap:5px}
+  .patterns article:last-child .bar-key{font-size:11px}
+  .bar-key span b{margin-left:auto}
+  .bar-key i{height:6px;width:6px}
+  #tab-pulse .patterns .bar-foot{font-size:11.5px;margin:7px 2px 5px;line-height:1.4}
+  .px-week .px-switch span{font-size:11.5px}
+  .volume .px-row{margin:-5px -4px 0 0}
+  .px-week .volume .pwc-status{font-size:12px;margin:1px 0}
+  .px-week .volume .pwc-status b{font-size:24px;margin-bottom:2px}
+  .volume.current-week .pwc-head{top:7px}
+  .px-week .volume .pwc-legend{font-size:11px;gap:10px;display:flex}
+  .px-week .pwc-scrub{margin:0 0 -6px;padding-block:21px 30px}
+  .px-week .volume .pwc-plot{height:110px}
+  .px-week .pwc-bubble{font-size:10px;padding:2px 5px}
+  .px-week .pwc-total b{font-size:26px}
+  .px-week .pwc-total{font-size:14px;gap:4px}
+  .px-week .pwc-head{flex-wrap:wrap}
+  .volume .pwc-status span{font-size:12px}
 }
-@media(min-width:761px) and (max-width:899px){
-  .px-week{grid-template-columns:1fr 1fr 2.3fr}
-  .px-race .valley{width:120%;margin:auto -10%}
-  .px-week .widget-title{font-size:15px}
-  .px-go .mileage-ring{margin:auto;width:100%}
-  .px-go .mileage-ring strong{font-size:21px}
-  .px-go .mileage-ring span{font-size:11px}
-  .race-target{flex-direction:row}
-  .patterns-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:365px){
+  :root{--pad:8px;--g:6px;--in:10px}
+  .race-target>span{font-size:10px}
+  .quick-stats button{padding:8px}
+  .quick-stats button>span:first-child,.quick-stats button>span:last-child{font-size:10.5px}
+  .patterns article:last-child .bar-key{font-size:10.5px}
+  .patterns article{padding:10px 9px;--axis-space:21px}
+  #tab-pulse .patterns h3{font-size:13px}
+  #tab-pulse .patterns-head h2{font-size:16px}
+  .bar-switch button{width:28px}
+  .bar-switch span,.patterns article:first-child .bar-key{font-size:10.5px}
+  .px-week .volume .pwc-legend{font-size:10px;gap:7px}
+  .volume.current-week .pwc-head{top:10px}
+  .px-week .volume .pwc-status b{font-size:21px}
+  .px-week .px-switch span{font-size:11px}
+  .px-week .px-switch button{width:27px}
+}
+
+/* Leave room for browser controls and the iPhone home indicator.
+   Preserve label sizes as the available chart height changes. */
+@media(max-width:540px){
+  .bars{height:clamp(48px,20svh - 99px - env(safe-area-inset-bottom) / 2,96px)}
+  .patterns article:first-child .bars{height:clamp(54px,20svh - 93px - env(safe-area-inset-bottom) / 2,102px)}
+}
+@media(max-width:540px) and (max-height:910px){
+  .topbar-in{height:41px}
+  #tab-pulse .today-head{padding-block:8px 7px}
+  #tab-pulse .today-head h1{font-size:23px}
+  .px-week{gap:6px}
+  button.px-race{padding-block:10px;grid-template-rows:auto 55px auto}
+  .quick-stats button{padding-block:8px}
+  #tab-pulse .px-next{padding-block:8px;row-gap:2px}
+  .px-next .px-session{margin:0}
+  .patterns-head{margin-block:0 2px}
+  .patterns article{padding-block:9px}
+  .patterns .bars{margin-top:11px}
+  .patterns article:not(:first-child) .bar-key{margin-top:8px}
+}
+
+@media(max-width:540px) and (max-height:807px){
+  #tab-pulse .today-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+  .px-week{margin-top:8px}
+  .px-next .px-date.px-short{display:block}
+}
+
+/* Keep time comparisons adjacent, with their full explanations and targets. */
+@media(max-width:760px){
+  #tab-pulse .px-section{margin:17px 2px 8px}
+  .px-section>span{font-size:11.5px}
+  .px-pair .px-card{gap:8px}
+  @supports (grid-template-rows:subgrid){
+    .px-pair .px-card{display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 6;grid-template-rows:subgrid;align-items:start}
+  }
+  .px-pair .px-card .px-row{gap:2px;flex-wrap:nowrap;align-items:flex-start;margin:0;min-height:34px}
+  .px-pair .px-help{width:30px;height:32px;margin:-6px -7px 0 0}
+  .px-pair .px-help .px-ic{width:16px}
+  #tab-pulse .px-pair :is(.px-easy,.px-mp) h2{font-size:14px;line-height:1.22;text-wrap:balance}
+  #tab-pulse .px-pair h3{display:block;margin:0;font-size:12px;letter-spacing:-.015em}
+  #tab-pulse .px-pair h3 b{font-size:clamp(23px,6.3vw,30px);display:block;margin-bottom:3px}
+  #tab-pulse .px-pair p,.px-pair .px-insight{font-size:12px;line-height:1.42}
+  .px-pair .px-insight{padding-top:8px;margin-top:0}
+  .px-pair p{flex:1}
+  .px-legend{font-size:10.5px;gap:2px;line-height:1.35;flex-direction:column;margin:2px 0 10px}
+  .px-legend span{gap:5px}
+  .px-legend span:before{width:6px;height:6px}
+  .px-mp .px-legend span+span:before{width:10px}
+  .px-plot{height:clamp(76px,21vw,114px);margin:0 10px 26px 28px;font-size:10px;line-height:1.15}
+  .px-plot button span{font-size:10px;top:calc(100% + 7px)}
+  .px-plot button:not(:first-of-type,:last-of-type) span,.px-grid:nth-child(even){display:none}
+  .px-grid span{right:calc(100% + 4px)}
+  .px-dot,.px-plot button[aria-pressed=true] .px-dot:not(.older){width:6px;height:6px;border-width:1px}
+  .px-plot button[aria-pressed=true] .px-dot:not(.older){box-shadow:0 0 0 3px color-mix(in srgb,currentColor 20%,transparent)}
+  .px-plot svg path{stroke-width:1.45}
+  .px-plot svg path:last-child{stroke-width:1}
+  .px-readout{margin:0;text-align:left;font-size:11px;line-height:1.4;min-height:3em}
+  .px-review,.px-rest,#px-history{padding:var(--in)}
+  #tab-pulse .px-review .px-row,.px-rest .px-row{margin:-3px -4px 5px 0;min-height:30px}
+  #tab-pulse .px-review h2,#tab-pulse .px-rest h2,#px-history .ph>details>summary{font-size:16px}
+  #px-history .ph>details>summary{min-height:24px}
+  #px-review-content{gap:5px}
+  #tab-pulse #px-review-content h3{font-size:18px;margin-bottom:5px}
+  #tab-pulse #px-review-content p,#tab-pulse .px-rest p{font-size:13px;line-height:1.45}
+  #px-review-content .px-link{margin-top:3px;font-size:13px;min-height:31px}
+  .px-review .px-scroll :is(td,th){padding:5px 3px}
+  .px-review .px-choice{font-size:11.5px;border-radius:9px}
+  .px-rest .px-row{margin-bottom:0}
+  .px-rest p{margin-bottom:0}
+  .px-rest .pr35{margin-top:10px;grid-template-columns:1fr}
+  .px-rest .pr35-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.13fr);column-gap:8px;align-items:center}
+  .px-rest .pr35-col+.pr35-col{margin-top:9px;padding-top:9px;border-color:var(--rail)}
+  .px-rest .pr35-row:first-child{grid-column:1/-1;font-size:11px}
+  .px-rest .pr35-name{font-size:13px}
+  .px-rest .pr35-value{grid-area:2/1/4/2;display:block;font-size:11.5px;margin:2px 0 0}
+  .px-rest .pr35-value b{display:block;font-size:22px;font-weight:600;margin-bottom:2px}
+  .px-rest .pr35-value small{font-size:14px}
+  .px-rest :is(.pr35-empty,.pr35-trace){height:38px;margin:3px 0}
+  .px-rest .pr35-trace path{stroke-width:1.35}
+  .px-rest .pr35-trace i{width:5px;height:5px}
+  .px-rest .pr35-row:last-child{font-size:10px;line-height:1.3;gap:4px}
+  .pr35-row:last-child .pr35-key:before{width:7px;margin-right:2px}
+}
+@media(max-width:390px){
+  .px-pair .px-card{padding:10px}
+  #tab-pulse .px-pair :is(.px-easy,.px-mp) h2{font-size:13.5px}
+  .px-rest .pr35-col{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)}
+}
+
+/* Shared daily plan, progress and course surfaces. */
+.pill,.sync-pill,.seg-btn,.race-text #explorer,.mob-ic-pill{align-items:center;justify-content:center;line-height:1.25;text-align:center}
+.pill{min-height:22px;padding:3px 9px;font-size:11.5px}
+.seg-btn{height:100%;padding-block:0}
+.seg-btn svg,.sync-dot,.race-text #explorer svg{display:block;flex-shrink:0}
+#tab-ventura,#tab-progress{padding-top:20px}
+#tab-progress .sum-title{font-size:clamp(29px,2.65vw,36px);margin:5px 0 8px}
+#tab-progress .read-grid{padding:0;border:0;gap:var(--g);margin-top:16px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#tab-progress .read-tile{padding:var(--in);display:flex;align-items:stretch;flex-direction:column;background:var(--card);border:0;border-radius:var(--r)}
+@supports (grid-template-rows:subgrid){
+  #tab-progress .read-tile{display:grid;grid-template-columns:minmax(0,1fr);grid-row:span 3;grid-template-rows:subgrid;align-items:start;row-gap:0}
+}
+#tab-progress .read-k{font-size:13px;line-height:1.35;color:var(--muted);margin-bottom:6px}
+#tab-progress .read-v{font-size:25px;font-weight:600;letter-spacing:-.035em}
+#tab-progress .read-s{font-size:13px;color:var(--muted)}
+#tab-progress .read-s span:after{content:' ·'}
+#tab-progress #prog-sub{font-size:14px}
+#tab-progress .chart-leg{min-height:0}
+.chart-h,.sec-title{font-size:19px;letter-spacing:-.03em}
+.chart-plain,.blk-ap{line-height:1.44;font-size:13px}
+.chart-readout{padding:6px 0;min-height:30px}
+.chart-wrap{padding:5px 0}
+.chart-svg path[stroke]{stroke-width:2px;stroke-linecap:round;stroke-linejoin:round}
+.chart-leg{font-size:12px}
+.chart-card .sleep-row{margin:0}
+#tab-progress .sleep-row{gap:8px}
+.blk-card,.phase-card,.cp-card,.check-card{min-width:0;border-radius:calc(var(--r) - 4px)}
+#tab-ventura .goal-head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr);align-items:start;gap:12px}
+#tab-ventura .goal-stats{display:contents}
+#tab-ventura .goal-head>div:first-child,#tab-ventura .goal-stats>div{min-width:0;display:flex;flex-direction:column;gap:5px}
+#tab-ventura .goal-head :is(.sum-kicker,.gs-k){font-size:14px;line-height:1.3;color:var(--muted);font-weight:500;letter-spacing:-.01em}
+#tab-ventura .goal-head :is(.gs-v,.goal-time){font-weight:600;line-height:1.15;margin:0;letter-spacing:-.04em;font-size:clamp(27px,2.9vw,38px)}
+#tab-ventura .slider-ticks{align-items:center;font-size:12px;line-height:1.2}
+#tab-ventura .phase-p,#tab-ventura .cp-t{font-size:21px;font-weight:600;line-height:1.2;letter-spacing:-.035em}
+#tab-ventura .sec-hd{padding:0 0 12px}
+#tab-ventura .check-grid :is(h4,p){text-wrap:pretty}
+#tab-ventura .chart-top{align-items:center}
+#tab-ventura .chart-readout{padding-inline:0}
+#tab-ventura .cp-grid{margin-top:12px}
+#tab-ventura .cp-card{padding:12px}
+#tab-ventura .race-hero{min-height:clamp(215px,22vw,320px)}
+#tab-ventura .race-hero h1{margin:7px 0 10px}
+.goal-range{touch-action:pan-y pinch-zoom}
+
+#tab-weeks .wk-list{gap:0}
+#tab-weeks .sec-hd{padding:23px 0 13px}
+#tab-weeks .day-list{border-radius:var(--r)}
+#tab-weeks .day-detail,#tab-weeks .wk-sub{line-height:1.45}
+#tab-weeks .wk-note{line-height:1.4}
+#tab-weeks .drawer-btn{padding-block:11px}
+#tab-weeks .wk-bar{margin-bottom:11px}
+#tab-weeks .wk-body .copy-btn{margin-top:11px}
+#tab-weeks .wk-body{padding-bottom:14px}
+#week-ring{width:clamp(90px,9vw,130px)}
+#sum-gain{gap:17px}
+.gain-k{margin-bottom:8px}
+@media(max-width:860px){
+  #tab-progress .chart-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #tab-progress .chart-wrap{margin-top:auto}
+  #tab-progress .chart-top>div{flex-basis:100%}
+  #tab-progress .chart-card .sleep-row{margin-top:10px}
+  #tab-progress .read-v{font-size:21px}
+  #tab-progress .read-k,#tab-progress .read-s{font-size:12px}
+  .chart-card .sleep-row{order:4}
+  .chart-top{align-items:center}
+}
+@media(max-width:760px){
+  #tab-weeks .today-head{padding-block:13px 10px}
+  .today-head .sum-kicker{margin-bottom:4px;font-size:11.5px}
+  .today-head #go-pulse{font-size:13px;min-height:30px;gap:2px}
+  #week-ring{width:clamp(72px,19vw,96px)}
+  .mileage-ring strong{font-size:clamp(19px,5.25vw,24px)}
+  .week-volume{gap:17px}
+  .week-main .sum-mi{font-size:29px;margin:4px 0}
+  .week-main .sum-mi-sub{font-size:12px}
+  .week-main .day-strip{margin:8px -4px -4px}
+  .week-main .day-strip .ds-pill{padding-block:5px;gap:2px;line-height:1.28}
+  .week-main .day-strip .ds-pill .ds-mi{font-size:14px}
+  .week-main .day-strip .ds-pill .ds-dot{width:10px;height:10px}
+  .week-main .day-strip .ds-pill.rest .ds-dot{height:1px;margin:5px 0}
+  #sum-gain{gap:10px}
+  .gain-k{margin-bottom:5px}
+  .gain-k time{font-size:12px}
+  .next-plan p{font-size:17px}
+  #sum-gain h3{font-size:13px;line-height:1.25;margin:0 0 3px}
+  .gain-p{font-size:13px;line-height:1.42}
+  .m-tile,#tab-progress .read-tile{padding:10px clamp(8px,2.6vw,14px)}
+  .m-k{font-size:12px;gap:4px;line-height:1.35}
+  .m-v{font-size:21px;line-height:1.18;margin:3px 0 2px}
+  .m-v .unit,.m-s{font-size:11px;line-height:1.35}
+  .pill{font-size:11px;min-height:20px;padding:3px 8px}
+  #tab-weeks .sec-hd{padding:18px 0 8px}
+  .wk-name{font-size:14px}
+  .wk-mi{font-size:14px;gap:8px}
+  #tab-weeks .wk-sub,#tab-weeks .wk-note{font-size:12.5px;margin-top:3px;line-height:1.42}
+  #tab-weeks .wk-bar{gap:3px}
+  .wk-bar small,.wk-mi small{font-size:11px}
+  #tab-weeks .day-btn{padding-block:11px;gap:4px 6px}
+  #tab-weeks .day-title{font-size:13.5px;line-height:1.4}
+  #tab-weeks .day-detail{margin-top:3px;font-size:13px;line-height:1.42}
+  .day-btn .day-ic,.day-btn .day-ic svg{width:15px;height:15px}
+  .day-btn .day-right{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;justify-content:flex-end}
+  .day-btn .day-pace{margin-top:0;font-size:11px}
+  .day-btn .day-mi{font-size:13px}
+  .day-btn .day-date{font-size:12px}
+  .day-btn .day-date small{font-size:11px}
+  #tab-ventura,#tab-progress{padding-top:12px}
+  #tab-progress>.card-hero{padding:0}
+  #tab-progress .sum-title{font-size:25px;line-height:1.1;margin-block:6px}
+  #tab-progress .sum-kicker{display:flex;flex-flow:row wrap;align-items:center;color:var(--muted);gap:2px 8px;font-size:11.5px}
+  #tab-progress #prog-sub{font-size:13px;line-height:1.45}
+  #tab-progress .read-grid{margin-top:12px;grid-template-columns:1fr 1fr 1.18fr}
+  #tab-progress .read-s span{display:block}
+  #tab-progress .read-s span:after{content:none}
+  #tab-progress .read-v span{white-space:nowrap}
+  #tab-progress .read-k{font-size:11.5px;margin-bottom:4px;line-height:1.35}
+  #tab-progress .read-v{font-size:clamp(16px,4.4vw,21px)}
+  #tab-progress .read-s{font-size:11.5px;line-height:1.35}
+  #tab-progress .chart-top,.chart-top{gap:6px;margin-bottom:5px}
+  .chart-h{font-size:16px;line-height:1.25}
+  .chart-plain{font-size:12.5px;margin-top:4px}
+  .chart-leg,#tab-progress .chart-leg{font-size:11px;margin-top:6px;gap:4px 12px}
+  .chart-readout{padding-block:5px;line-height:1.4;font-size:12px}
+  .chart-wrap{padding:0}
+  #tab-progress .sleep-row{gap:6px}
+  .sl-tile{padding:0}
+  .sl-k{font-size:11px}
+  .sl-v{font-size:16px;font-weight:600}
+  .blk-cards{gap:7px;margin:10px 0}
+  .blk-card{padding:10px}
+  .blk-nm{font-size:14px}
+  .blk-dt{font-size:11.5px}
+  .blk-ap{font-size:12.5px}
+  .px-compare table tbody tr{gap:6px;padding:10px 0}
+  .px-compare .cmp-tbl td{font-size:12px}
+  .px-compare table td:first-child{font-size:13px}
+  #tab-ventura .race-hero{display:flex;align-items:stretch;flex-direction:column;gap:6px;min-height:auto;margin-bottom:6px}
+  #tab-ventura .race-hero .valley{width:min(100%,415px);margin:auto}
+  #tab-ventura .race-hero h1{margin:5px 0}
+  .race-text p{font-size:13px;line-height:1.45}
+  .race-actions{margin-top:11px;gap:var(--g)}
+  .race-actions :is(#explorer,#race-count){font-size:clamp(12px,3.3vw,13px);padding-inline:clamp(11px,4vw,16px)}
+  #tab-ventura .goal-head{margin-bottom:12px;gap:4px;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,1.13fr)}
+  #tab-ventura .goal-head :is(.gs-k,.sum-kicker){font-size:clamp(10px,2.9vw,12px);white-space:nowrap;letter-spacing:-.02em}
+  #tab-ventura .goal-head :is(.gs-v,.goal-time){font-size:clamp(18px,5.3vw,26px)}
+  #tab-ventura .goal-stats>div{padding-left:clamp(6px,2.2vw,18px);border-left:1px solid var(--rail)}
+  #tab-ventura .goal-head>div:first-child,#tab-ventura .goal-stats>div{row-gap:3px}
+  #tab-ventura .slider-ticks{font-size:11px}
+  .slider-box{margin:0 2px 13px}
+  #tab-ventura .goal-range{height:6px}
+  #tab-ventura .phase-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--g)}
+  #tab-ventura .phase-card,#tab-ventura .cp-card,#tab-ventura .check-card{padding:10px}
+  .phase-mi{font-size:11px}
+  .phase-nm{font-size:13px;line-height:1.35;margin:2px 0 4px}
+  .phase-nt{margin-top:3px;font-size:12px;line-height:1.38}
+  #tab-ventura .phase-p{font-size:18px}
+  #tab-ventura .cp-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g)}
+  #tab-ventura .cp-t{font-size:17px}
+  .cp-k,.cp-s{font-size:11px;line-height:1.4;letter-spacing:-.02em}
+  #tab-ventura .check-grid{gap:var(--g)}
+  .check-card h4{font-size:13.5px;margin-bottom:4px}
+  .check-card p{font-size:12.5px}
+  .sec-title{font-size:18px}
+}
+@media(max-width:640px){
+  #tab-progress .chart-grid{grid-template-columns:1fr}
+  #tab-progress .chart-wrap{margin:0}
+}
+@media(max-width:365px){
+  .day-btn .day-right{display:block}
+  #tab-progress .read-tile,.m-tile,#tab-ventura .cp-card{padding:9px 7px}
+  .m-s{font-size:10.5px}
+  #tab-progress .read-k,#tab-progress .read-s{font-size:11px}
+  .race-actions :is(#explorer,#race-count){padding-inline:11px;gap:5px}
+  #tab-ventura .cp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .race-target{grid-template-columns:1fr .85fr 1.1fr 1.3fr;gap:2px}
+}
+/* The common glass surface and its one-pixel rim are separate from the data. */
+#main :is(.widget,.m-tile,.wk-card,.px-card,.patterns article,.chart-card,.read-tile,.card:not(.card-hero),.drawer-btn){
+  position:relative;isolation:isolate;
+  background:var(--sheen,linear-gradient(transparent,transparent)),var(--surface);
+  box-shadow:var(--depth);border:0;border-radius:var(--r);
+}
+#main :is(.widget,.m-tile,.wk-card,.px-card,.patterns article,.chart-card,.read-tile,.card:not(.card-hero),.drawer-btn):after,
+:is(.seg-nav,.mob-nav):after{
+  content:"";pointer-events:none;position:absolute;inset:0;z-index:1;
+  border-radius:inherit;padding:1px;background:var(--rim);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+#main button.px-race{
+  --sheen:radial-gradient(ellipse 90% 120% at 15% -28%,#87b4f31a,transparent 95%)
+}
+#main :is(.px-next,#sum-gain){--sheen:linear-gradient(114deg,#51957922,transparent 84%)}
+#main .wk-card{padding-inline:var(--in);margin-top:var(--g)}
+#main .drawer-btn{padding-inline:var(--in)}
+#main :is(.cp-card,.phase-card,.check-card,.blk-card,.sl-tile){
+  background:linear-gradient(118deg,#ffffff0e,#ffffff07);box-shadow:inset 0 0 0 1px #ffffff0d
+}
+#main .blk-card.is-cur{background:var(--accent-soft)}
+#main .sl-tile{padding:8px}
+#main .pill,#main .px-choice,#main .copy-btn,#main .ds-pill.today,
+.race-actions #race-count,.ph select,.ph .ph-range{
+  border:0;box-shadow:inset 0 1px 1px #ffffff1c,inset 0 0 0 1px #ffffff0c;background-color:#ffffff0d
+}
+.race-actions #explorer{
+  background:linear-gradient(134deg,#f8fbff,#dde5ee 85%);box-shadow:inset 0 1px 1px white,0 2px 5px #0003
+}
+#main .ds-pill.today{background:var(--lens)}
+.px-dialog{background:linear-gradient(124deg,#2c3038f2,#181b22fa);box-shadow:var(--depth),0 18px 55px #0008}
+
+/* A single moving selection in either navigation bar. */
+.topbar{padding-top:env(safe-area-inset-top);background:#18191bea;border-color:#ffffff0c;-webkit-backdrop-filter:blur(20px) saturate(130%);backdrop-filter:blur(20px) saturate(130%)}
+@media(min-width:861px){
+  .topbar-in{height:72px;grid-template-columns:1fr minmax(424px,45%) 1fr}
+  .seg-nav{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:48px;width:100%}
+  .seg-btn{padding:0;font-size:13px;font-weight:500}
+  .seg-btn .ic{display:block;width:17px;height:17px}
+  .seg-btn.on{box-shadow:none}
+  .seg-btn.on .ic{color:inherit}
+}
+@media(max-width:860px){
+  :root{--nav-h:80px;--r:17px}
+  /* Fade scrolling text into the same graphite behind the floating controls. */
+  body:after{
+    content:"";position:fixed;pointer-events:none;z-index:95;inset:auto 0 0;
+    height:calc(82px + env(safe-area-inset-bottom));background:var(--bg);
+    -webkit-mask-image:linear-gradient(transparent,#000 47%);
+    mask-image:linear-gradient(transparent,#000 47%)
+  }
+  .mob-nav{
+    left:50%;right:auto;transform:translateX(-50%);width:min(460px,calc(100% - 28px));
+    bottom:max(11px,env(safe-area-inset-bottom));height:64px;
+    grid-template-columns:repeat(4,minmax(0,1fr))
+  }
+  .mob-tab{gap:0;padding:1px 3px;letter-spacing:-.01em;font-size:11px;font-weight:550;border-radius:999px}
+  .mob-tab .mob-ic-pill{height:27px}
+  .mob-tab .ic-lg{height:22px;width:22px}
+  html{scroll-padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+}
+@media(max-width:540px){
+  :root{--r:16px}
+  .quick-stats,.metric-grid,#tab-progress .read-grid{--r:14px}
+}
+@media(max-width:360px){
+  .mob-nav{width:calc(100% - 18px);height:60px;bottom:max(8px,env(safe-area-inset-bottom))}
+  .mob-tab{font-size:10px}
+  .mob-tab .mob-ic-pill{height:24px}
+  .mob-tab .ic-lg{height:20px;width:20px}
+}
+.seg-nav,.mob-nav{
+  --tab-index:0;--lip:5px;--tab-width:calc((100% - 2 * var(--lip)) / 4);
+  --rim:linear-gradient(149deg,#ffffff96 0,#edf6ff36 17%,#ffffff1a 42%,#d9e4ff16 65%,#f1f8ff48 90%,#fdfdff7a);
+  isolation:isolate;padding:var(--lip);gap:0;border:0;border-radius:999px;
+  background:linear-gradient(164deg,#f6fcff15,#eff5ff04 54%,#ffffff0a),#1d2025ef;
+  box-shadow:inset 0 1px 2px #ffffff2e,inset 0 -2px 4px #b6ccf218,0 1px 2px #03050863,0 10px 30px -7px #000c;
+  -webkit-backdrop-filter:saturate(160%) blur(22px);backdrop-filter:saturate(160%) blur(22px)
+}
+:is(.seg-nav,.mob-nav):has([data-tab=progress].on){--tab-index:1}
+:is(.seg-nav,.mob-nav):has([data-tab=pulse].on){--tab-index:2}
+:is(.seg-nav,.mob-nav):has([data-tab=ventura].on){--tab-index:3}
+:is(.seg-nav,.mob-nav):before{
+  content:"";position:absolute;pointer-events:none;top:var(--lip);bottom:var(--lip);
+  left:var(--lip);width:var(--tab-width);border-radius:inherit;z-index:-1;
+  background:radial-gradient(ellipse 81% 72% at 38% -25%,#f9fbff27,transparent),
+    var(--lens),#bcdbff1e;
+  box-shadow:inset 0 1px 1px #fff5,inset 0 -1px 2px #d8ebff12,inset 0 0 0 1px #f4f8ff12,0 2px 4px #02030830;
+  transform:translateX(calc(100% * var(--tab-index)));
+  transition:transform .36s cubic-bezier(.18,.81,.23,1.05)
+}
+:is(.seg-btn,.mob-tab){color:#d1d4dc}
+:is(.seg-btn,.mob-tab).on,:is(.seg-btn,.mob-tab).on .mob-ic-pill{color:#a5d6ff;background:transparent;font-weight:600}
+@supports not selector(nav:has(button)){
+  :is(.seg-nav,.mob-nav):before{display:none}
+  :is(.seg-btn,.mob-tab).on{background:var(--lens),#bcdbff1e}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(.seg-nav,.mob-nav):before{transition:none}
+}
+@media(prefers-reduced-transparency:reduce){
+  :root{--surface:#24272c}
+  .topbar,.seg-nav,.mob-nav,.px-dialog{background:#191c21}
 }

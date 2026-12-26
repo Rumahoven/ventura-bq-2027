@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0d11">
+<meta name="theme-color" content="#18191b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Ventura BQ — 11-Week Training Dashboard</title>
@@ -851,7 +851,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .countdown-pill{display:none}
 }
 </style>
-<link rel="stylesheet" href="pulse.css?v=4">
+<link rel="stylesheet" href="pulse.css?v=5">
 </head>
 <body>
 <!--__SPRITE__-->
@@ -935,7 +935,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
     <article class="card card-hero">
       <div class="sum-kicker"><span>Ventura Marathon</span><span class="sep">·</span><span class="dates">Goal 2:46–2:47 · Boston standard 2:55</span></div>
       <h1 class="sum-title" id="prog-head">Training progress</h1>
-      <p style="font-size:14px;color:var(--muted);margin-top:6px;max-width:66ch" id="prog-sub"></p>
+      <p style="color:var(--muted);margin-top:6px;max-width:66ch" id="prog-sub"></p>
       <div class="read-grid" id="read-grid"></div>
     </article>
 
@@ -1025,9 +1025,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <div class="race-text">
         <div class="sum-kicker">Ventura Marathon · February 21, 2027</div>
         <h1>Ojai to Ventura</h1>
-        <p>Boston qualifying course · <span id="race-count"></span></p>
+        <p>Boston qualifying course</p>
         <p>Start 955 ft · Finish 28 ft · 927 ft drop</p>
-        <a id="explorer" href="Ventura.html">3D course flyover <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        <div class="race-actions">
+          <a id="explorer" href="Ventura.html"><span>3D course flyover</span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+          <span id="race-count" class="num"></span>
+        </div>
       </div>
       <div id="race-map"></div>
     </header>
@@ -1122,12 +1125,12 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
 <script src="valley.js?v=3"></script>
 <script src="pulse-language.js?v=3"></script>
-<script src="pulse-history.js?v=4"></script>
+<script src="pulse-history.js?v=5"></script>
 <script src="pulse-data.js?v=3"></script>
 <script src="pulse-charts.js?v=4"></script>
 <script src="pulse-recovery.js?v=3"></script>
 <script src="pulse-analysis.js?v=3"></script>
-<script src="pulse-view.js?v=3"></script>
+<script src="pulse-view.js?v=5"></script>
 <script>
 const D = /*__DATA__*/null;
 const RACE_DATE = '2027-02-21';
@@ -1549,19 +1552,19 @@ function renderProgress() {
         : lastLong ? [fmtMD(lastLong.date), lastLong.pace && `${fmtPace(lastLong.pace)}/mi`, lastLong.hr && `${lastLong.hr} bpm`].filter(Boolean).join(' · ') : 'No runs of 12 mi or more'}</div>
     </div>
     <div class="read-tile">
-      <div class="read-k">Training load · 7 days / 6 weeks</div>
+      <div class="read-k">Training load</div>
       <div class="read-v num">${lastLoad ? `${lastLoad[1]} / ${lastLoad[2]}` : '—'}</div>
-      <div class="read-s">${esc(fitMsg)}</div>
+      <div class="read-s"><span>7 days / 6 weeks</span> ${esc(fitMsg)}</div>
     </div>
     <div class="read-tile">
       <div class="read-k">Jan 23 practice goal</div>
-      <div class="read-v num" style="color:var(--accent-hi)">14 mi at 6:24/mi</div>
+      <div class="read-v num" style="color:var(--accent-hi)">14 mi <span>at 6:24/mi</span></div>
       <div class="read-s">7 mi at 6:27, then 7 at 6:21 · 166 bpm or less</div>
     </div>`;
 
   // 1) Easy-run hill-adjusted pace
   if (easyRuns.length >= 2) {
-    const W = chartWidth, H = 200, L = 48, R = 26, T = 14, B = 28;
+    const W = chartWidth, H = W < 470 ? 148 : 190, L = 48, R = 26, T = 14, B = 28;
     const t0 = pDate(easyRuns[0].date).getTime(), t1 = pDate(easyRuns[easyRuns.length-1].date).getTime();
     const paces = easyRuns.map(r => r.gap);
     const pMin = Math.floor((Math.min(...paces) - 10)/15)*15, pMax = Math.ceil((Math.max(...paces) + 10)/15)*15;
@@ -1604,7 +1607,7 @@ function renderProgress() {
   // 2) Continuous Fitness vs. Fatigue (Zero October Gap!)
   const ld = D.load || [];
   if (ld.length >= 2) {
-    const W = chartWidth, H = 200, L = 42, R = 24, T = 14, B = 28;
+    const W = chartWidth, H = W < 470 ? 148 : 190, L = 42, R = 24, T = 14, B = 28;
     const t0 = pDate(ld[0][0]).getTime(), t1 = pDate(ld[ld.length-1][0]).getTime();
     const vals = ld.flatMap(a => [a[1], a[2]]);
     const vMin = Math.max(0, Math.floor((Math.min(...vals) - 10)/20)*20);
@@ -1645,7 +1648,7 @@ function renderProgress() {
 
   // 3) Holding Race Pace 166 bpm or less
   if (mpEfforts.length) {
-    const W = chartWidth, H = 200, L = 44, R = 28, T = 16, B = 28;
+    const W = chartWidth, H = W < 470 ? 148 : 190, L = 44, R = 28, T = 16, B = 28;
     const hrs = mpEfforts.map(e => e.hr);
     const hMin = Math.min(148, Math.floor((Math.min(...hrs) - 4)/5)*5);
     const hMax = Math.max(176, Math.ceil((Math.max(...hrs) + 4)/5)*5);
@@ -1687,7 +1690,7 @@ function renderProgress() {
     vEl.textContent = `${sl.length} nights · through ${fmtMD(sl[sl.length-1].date)}`;
     vEl.className = 'pill';
 
-    const W = chartWidth, H = 200, L = 36, R = 36, T = 14, B = 28;
+    const W = chartWidth, H = W < 470 ? 148 : 190, L = 36, R = 36, T = 14, B = 28;
     const x = i => L + (i / (sl.length - 1)) * (W - L - R);
     const floorScore = Math.min(40, 10*Math.floor(Math.min(...sl.map(n=>n.score))/10));
     const yS = v => T + ((100 - v) / (100 - floorScore)) * (H - T - B);
@@ -1839,7 +1842,7 @@ function renderVentura() {
 }
 
 function drawElevation() {
-  const W = Math.max(300, Math.min(950, $('#elev-wrap').clientWidth - 12)), H = 200, L = 54, R = 28, T = 16, B = 28;
+  const W = Math.max(300, Math.min(950, $('#elev-wrap').clientWidth - 12)), H = W < 470 ? 148 : 190, L = 54, R = 28, T = 16, B = 28;
   const x = m => L + (m / 26.2) * (W - L - R);
   const y = e => T + ((1050 - e) / 1050) * (H - T - B);
   const lineD = VENTURA_ELEV.map(([m,e],i) => `${i?'L':'M'}${x(m).toFixed(1)},${y(e).toFixed(1)}`).join(' ');
@@ -1869,11 +1872,16 @@ renderSummary();
 renderWeeks();
 // Refit the axes to their actual column when the screen rotates.
 for (const [id,draw] of [['#ef-wrap',renderProgress],['#elev-wrap',drawElevation]]) {
-  let lastWidth=0;
+  let lastWidth=0, redraw=0;
   new ResizeObserver(([entry])=>{
     const width=Math.round(entry.contentRect.width);
     if (!width) return;
-    if (lastWidth && width!==lastWidth) draw();
+    if (lastWidth && width!==lastWidth) {
+      // Measuring an SVG and resizing it in the same observer callback can
+      // cause a second layout pass before WebKit has painted the first.
+      cancelAnimationFrame(redraw);
+      redraw=requestAnimationFrame(()=>{if ($(id).clientWidth) draw()});
+    }
     lastWidth=width;
   }).observe($(id));
 }

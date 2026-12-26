@@ -34,35 +34,47 @@ window.renderPulse = function renderPulse(){
     <h1>Pulse</h1><span>${dayLabel(TODAY_ISO)}</span>
   </header>`;
   const {doneMi,planMi}=curWk.m;
-  const progress = `<button class="widget px-go" aria-label="See this week's mileage chart">
-      <span class="widget-title">This week ${icon('next')}</span>
-      ${mileageRing(doneMi,planMi,'pulse')}
-    </button>`;
+  // Compact links to the same comparisons and mileage plot further down the page.
+  const latest=mp.latest, diff=latest && latest.hr-166;
+  const direction=easy.delta>0?'slower':easy.delta<0?'faster':'unchanged';
+  const quickStats = `<div class="quick-stats">
+    <button class="widget px-go" data-chart="weekly-chart">
+      <span>This week ${icon('next')}</span><b>${doneMi.toFixed(1)} <small>mi</small></b>
+      <span>of ${+planMi.toFixed(1)} mi</span>
+    </button>
+    <button class="widget" data-chart="easy-trend">
+      <span>Easy pace ${icon('next')}</span><b>${easy.delta==null?'—':easy.delta===0?'Steady':Math.abs(easy.delta)+' <small>sec</small>'}</b>
+      <span>${easy.delta==null?'More runs needed':easy.delta===0?'At same effort':direction+' per mile'}</span>
+    </button>
+    <button class="widget" data-chart="race-trend">
+      <span>${latest?'At '+clock(latest.pace)+'/mi':'Race effort'} ${icon('next')}</span><b>${latest?latest.hr+' <small>bpm</small>':'—'}</b>
+      <span>${!latest?'More runs needed':!diff?'On target':Math.abs(diff)+(diff>0?' above':' below')+' target'}</span>
+    </button>
+  </div>`;
   const start = D.weeks[0].start;
   const position = day=>Math.max(0,Math.min(100,100*daysBetween(start,day)/daysBetween(start,RACE_DATE)));
   const recent = D.runs.filter(r=>r.date<=D.asof && daysBetween(r.date,D.asof)<28);
   const longest = Math.max(...recent.map(r=>r.mi),0);
   const dateTrack = `<span class="race-road">
     <span class="road-line"><span class="road-run" style="width:${position(TODAY_ISO)}%"></span></span>
-    ${[[start,'Plan starts'],['2027-01-23','Race rehearsal'],[RACE_DATE,'Race day']].map(([date,name])=>
-        `<span class="road-stop" style="left:${position(date)}%"><span>${name} · ${fmtMD(date)}</span></span>`).join('')}
-    <span class="road-today" style="left:${Math.max(7,Math.min(93,position(TODAY_ISO)))}%">Week ${cur+1} of ${D.weeks.length}</span>
+    ${[[start,'Plan starts'],['2027-01-23','Rehearsal'],[RACE_DATE,'Race day']].map(([date,name])=>
+        `<span class="road-stop" style="left:${position(date)}%"><span><span>${name} · </span>${fmtMD(date)}</span></span>`).join('')}
+    <span class="road-today" style="left:clamp(39px,${position(TODAY_ISO)}%,100% - 39px)">Week ${cur+1} of ${D.weeks.length}</span>
   </span>`;
   const race = `<button class="widget px-race" aria-label="Ventura Marathon race plan for February 21, 2027">
-      <span class="widget-title">Ventura<span class="road-wide">Marathon</span> ${icon('next')}</span>
+      <span class="widget-title">Ventura Marathon ${icon('next')}</span>
       ${dateTrack}
       <span class="race-days">${daysLeft===0?'Race day':Math.abs(daysLeft)+' day'+(Math.abs(daysLeft)===1?'':'s')+(daysLeft>0?' left':' ago')}</span>
-      ${valleyMap()}
       <span class="race-target">
-        <span><span class="road-wide">Goal time</span><b id="px-goal">${fmtTime(goal)}</b></span>
-        <span><span class="road-wide">Goal pace</span><small><span id="px-pace">${clock(goal/26.21875)}</span>/mi</small></span>
-        <span class="road-wide">Longest run · 4 weeks<b>${longest?longest.toFixed(1)+' mi':'—'}</b></span>
-        <span class="road-wide">Weekly average · 4 weeks<b>${recent.length?(recent.reduce((s,r)=>s+r.mi,0)/4).toFixed(1)+' mi':'—'}</b></span>
+        <span>Goal time<b id="px-goal">${fmtTime(goal)}</b></span>
+        <span>Goal pace<b><span id="px-pace">${clock(goal/26.21875)}</span><small>/mi</small></b></span>
+        <span>Longest<span class="road-wide"> run</span> · 4<span class="road-wide"> weeks</span><span class="road-short">w</span><b>${longest?longest.toFixed(1)+' <small>mi</small>':'—'}</b></span>
+        <span>Weekly avg<span class="road-wide"> · 4 weeks</span><span class="road-short"> · 4w</span><b>${recent.length?(recent.reduce((s,r)=>s+r.mi,0)/4).toFixed(1)+' <small>mi</small>':'—'}</b></span>
       </span>
     </button>`;
 
   // Draw the prescribed workout, not an invented terrain or heart-rate trace.
-  function profile(day){
+  function profile(day,fillId='workout-fill'){
     const steps=sessions.steps(day);
     if(!steps.length) return '';
     const total=steps.reduce((n,s)=>n+s.weight,0);
@@ -85,8 +97,8 @@ window.renderPulse = function renderPulse(){
     });
     return `<div class="px-profile" role="img" aria-label="${steps.map(s=>s.name+' '+s.label+', '+s.target).join('. ')}">
       <svg viewBox="0 0 600 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="workout-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".39"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
-        <path d="${line}V100H0Z" fill="url(#workout-fill)"/>
+        <defs><linearGradient id="${fillId}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".39"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
+        <path d="${line}V100H0Z" fill="url(#${fillId})"/>
         <path d="${line}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
       </svg>${ticks.join('')}</div>`;
   }
@@ -102,20 +114,17 @@ window.renderPulse = function renderPulse(){
       cap?'Stay at or below <strong>'+cap+' bpm</strong>. ':'';
     const fuel=next.detail.match(/(\d+(?:–\d+)?) g\/h/i)?.[1];
     const steps=profile(next);
-    return `<div class="px-row"><h2>${runMark()}${next.date===TODAY_ISO?'Today’s workout':'Next key workout'}</h2>${next.date===TODAY_ISO?'':`<span class="px-date">${dayLabel(next.date)}</span>`}</div>
+    return `<div class="px-row"><h2>${runMark()}${next.date===TODAY_ISO?'Today’s workout':'Next key workout'}</h2><span class="px-date${next.date===TODAY_ISO?' px-short':''}">${dayLabel(next.date)}</span></div>
       <div class="px-session"><b>${next.mi}<small> mi</small></b> ${title}</div>
       <p>${esc(instruction)}</p>
       ${steps || `<p class="px-plain">${readable(next.detail)}</p>`}
-      <div class="px-note">${limits}${fuel?'Aim for <strong>'+fuel+' g</strong> of carbs per hour.':next.kind==='quality'?'Recover with an easy jog between repeats.':''}</div>
-      <button class="px-link" data-info="session">Workout details ${icon('next')}</button>`;
+      <div class="px-note">${limits}${fuel?'<span class="road-wide">Aim for </span><strong>'+fuel+' g</strong> of carbs per hour.':next.kind==='quality'?'Recover with an easy jog between repeats.':''}</div>
+      <button class="px-link" data-info="session" aria-label="Workout details"><span>Workout details</span> ${icon('next')}</button>`;
   }
 
   function changeCards(){
-    const latest=mp.latest;
-    const diff=latest && latest.hr-166;
-    const direction=easy.delta>0?'slower':easy.delta<0?'faster':'unchanged';
     const count=easy.points.filter(p=>Math.sign(p.delta)===Math.sign(easy.delta)).length;
-    return `<article class="px-card px-easy">
+    return `<article class="px-card px-easy" id="easy-trend" tabindex="-1">
         <div class="px-row">${heading('trend','Easy pace at the same effort')}${pill('easy','How easy runs are compared')}</div>
         <h3>${easy.delta===null?'More runs needed':easy.delta===0?'Steady pace':'<b>'+Math.abs(easy.delta)+' sec</b> '+direction+' per mile'}</h3>
         <p>${easy.delta===null?easy.summary:easy.delta===0?'The middle pace change was zero after adjusting for hills.':`${count} of ${easy.n} matched easy efforts were ${direction} at the same heart rate, after adjusting for hills.`}</p>
@@ -123,7 +132,7 @@ window.renderPulse = function renderPulse(){
         <div id="px-easy-chart"></div>
         <div class="px-insight">${easy.delta>0?'Keep easy runs at the planned heart rate. Repeat a familiar route to see if the gap closes.':easy.delta==null?'Run a familiar route at an easy effort with heart rate recorded.':'Keep the same easy effort on a familiar route and check whether the pace holds.'}</div>
       </article>
-      <article class="px-card px-mp">
+      <article class="px-card px-mp" id="race-trend" tabindex="-1">
         <div class="px-row">${heading('heart','Heart rate near race pace')}${pill('mp','How fast stretches are selected')}</div>
         <h3>${latest?`<b>${latest.hr} bpm</b> ${diff===0?'on race target':Math.abs(diff)+(diff>0?' above':' below')+' race target'}`:'Waiting for a longer effort'}</h3>
         <p>${latest?`On ${fmtMD(latest.date)}, you ran ${latest.mi} miles at ${clock(latest.pace)}/mi after adjusting for hills.`:mp.summary}</p>
@@ -135,8 +144,9 @@ window.renderPulse = function renderPulse(){
 
   root.innerHTML=`${hero}
     <div class="px-week">
-      ${progress}${race}
+      ${race}${quickStats}
       <article class="px-card widget px-next">${workout()}</article>
+      <section class="patterns" aria-label="Weekly trends"></section>
       <article class="px-card widget volume" id="weekly-chart" tabindex="-1">
         <div class="px-row px-week-title">${heading('route','Weekly mileage')}
           <div class="px-switch"><button aria-label="Previous week">${icon('prev')}</button><span aria-live="polite"></span><button aria-label="Next week">${icon('next')}</button></div>
@@ -145,7 +155,6 @@ window.renderPulse = function renderPulse(){
       </article>
 
     </div>
-    <section class="patterns" aria-label="Weekly trends"></section>
     <div class="px-section"><h2>Training trends</h2><span>Through ${fmtMD(D.asof)}</span></div>
     <div class="px-pair">${changeCards()}</div>
     ${sessions.key.length?`<article class="px-card px-review">
@@ -160,14 +169,14 @@ window.renderPulse = function renderPulse(){
     <dialog class="px-dialog"><div class="px-row"><h2 id="px-topic"></h2><button class="px-close" aria-label="Close">${icon('close')}</button></div><div class="px-dialog-body"></div></dialog>`;
   pulseHistory(find('#px-history'),D,find('.patterns'));
   find('.px-race').onclick=()=>setTab('ventura');
-  find('.px-go').onclick=()=>{
-    drawWeek(cur);
-    const chart=find('#weekly-chart');
+  root.querySelectorAll('[data-chart]').forEach(button=>button.onclick=()=>{
+    const chart=document.getElementById(button.dataset.chart);
+    if (chart.id==='weekly-chart') drawWeek(cur);
     chart.focus({preventScroll:true});
     chart.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
       chart.animate([{boxShadow:'0 0 0 2px #77baff'},{boxShadow:'0 0 0 2px transparent'}],{duration:850});
-  };
+  });
   const picker=find('.px-switch');
   function drawWeek(index){
     const w=D.weeks[index], end=w.days.at(-1).date;
@@ -314,7 +323,7 @@ window.renderPulse = function renderPulse(){
       case 'session':{
         const phases=sessions.steps(next);
         open(dayLabel(next.date)+' · '+next.mi+' miles',`
-          <p>${readable(next.detail)}</p>${phases.length?table(['Stage',next.kind==='quality'?'Work or rest':'Distance','Pace'],phases.map(s=>[s.name,s.label,s.target])):''}
+          ${profile(next,'workout-detail-fill')}<p>${readable(next.detail)}</p>${phases.length?table(['Stage',next.kind==='quality'?'Work or rest':'Distance','Pace'],phases.map(s=>[s.name,s.label,s.target])):''}
           <p>${next.kind==='quality'?'Repeats shown between your warm-up and cool-down. ':''}From your Ventura training plan.</p>`); break;
       }
       case 'laps':
