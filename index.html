@@ -31,6 +31,24 @@ html.waiting-art .tab-layer::before{opacity:0}
   // Restore the selected panel and its saved offset before showing the shell.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const root = document.documentElement;
+  // On iPhone the Home Screen app can report a fixed viewport one status
+  // bar shorter than the display, even with viewport-fit=cover.
+  if (navigator.standalone) {
+    const sizeApp = () => {
+      const gap = screen.height - innerHeight;
+      const fullWidth = Math.abs(screen.width - innerWidth) <= 1;
+      if (fullWidth && innerWidth <= 540 && innerHeight > innerWidth && gap >= 0 && gap <= 80) {
+        root.style.setProperty('--app-height', screen.height + 'px');
+        root.classList.add('home-screen');
+      } else {
+        root.classList.remove('home-screen');
+        root.style.removeProperty('--app-height');
+      }
+    };
+    sizeApp();
+    addEventListener('resize', sizeApp);
+    addEventListener('pageshow', sizeApp);
+  }
   const art = new Image();
   art.src = matchMedia('(min-width:861px)').matches
     ? 'assets/ventura-glow-wide.webp' : 'assets/ventura-glow.webp';
@@ -51,7 +69,7 @@ html.waiting-art .tab-layer::before{opacity:0}
   root.classList.add('starting', 'waiting-art');
 })();
 </script>
-<link rel="stylesheet" href="pulse.css?v=23">
+<link rel="stylesheet" href="pulse.css?v=24">
 <link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
 <script defer src="dashboard-motion.js?v=9"></script>
