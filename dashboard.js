@@ -43,7 +43,7 @@ function labelTables(parent) {
 
 // ── Tabs ──
 let weeksDrawn = false, progressDrawn = false, venturaDrawn = false, currentTab = 'weeks';
-let analysis;
+let analysis, terrain;
 function trainingAnalysis() {
   return analysis ??= pulseAnalysis(D);
 }
@@ -53,7 +53,7 @@ const SCROLL_KEY = 'venturaTabScroll:';
 const tabOffsets = new Map();
 const tabButtons = $$('[data-tab]');
 function saveScroll() {
-  const y = Math.max(0,window.scrollY);
+  const y = Math.max(0,$('#tab-'+currentTab).closest('.tab-scroll').scrollTop);
   tabOffsets.set(currentTab,y);
   try { sessionStorage.setItem(SCROLL_KEY + currentTab, String(y)); } catch {}
   return y;
@@ -65,23 +65,11 @@ function savedScroll(tab) {
 function setTab(name, opts = {}) {
   const next = VALID_TABS.has(name) ? name : 'weeks';
   const panel = $('#tab-'+next);
-  if (opts.scroll === false) {
-    panel.hidden = false;
-    panel.inert = false;
-    return showTab(next,opts);
-  }
-  dashboardUI.switchView(() => {
-    if (next === currentTab) {
-      if (opts.reselect) dashboardUI.toTop();
-      return;
-    }
-    saveScroll();
-    const y = savedScroll(next);
-    dashboardUI.changeTab($('#tab-'+currentTab),panel,()=>{
-      showTab(next,opts);
-      window.scrollTo({top:y,behavior:'instant'});
-    });
-  }, next === currentTab);
+  const initial = opts.scroll === false;
+  dashboardUI.show(panel, savedScroll(next), () => drawTab(next), () => {
+    if (!initial) saveScroll();
+    showTab(next,opts);
+  }, initial);
 }
 function showTab(next,opts) {
   currentTab = next;
@@ -96,6 +84,8 @@ function showTab(next,opts) {
     if (location.hash !== h) history.replaceState(null, '', h);
     try { localStorage.setItem(TAB_KEY, next); } catch {}
   }
+}
+function drawTab(next) {
   if (next === 'weeks' && !weeksDrawn) {
     renderSummary();
     renderWeeks();
@@ -103,10 +93,13 @@ function showTab(next,opts) {
   }
   if (next === 'pulse' && !$('#tab-pulse').children.length) renderPulse(trainingAnalysis());
   if (next === 'progress' && !progressDrawn) { renderProgress(); progressDrawn = true; }
-  if (next === 'ventura' && !venturaDrawn) { renderVentura(); venturaDrawn = true; }
+  if (next === 'ventura') {
+    if (!venturaDrawn) { renderVentura(); venturaDrawn = true; }
+    return terrain;
+  }
 }
 tabButtons.forEach(btn => btn.addEventListener('click', () => {
-  setTab(btn.dataset.tab,{reselect:true});
+  setTab(btn.dataset.tab);
 }));
 window.addEventListener('pagehide', saveScroll);
 
@@ -1049,9 +1042,9 @@ function renderVentura() {
   relief.alt = '';
   relief.className = 'valley-relief';
   relief.src = 'assets/valley.webp';
-  relief.decode().then(()=>{
+  terrain = relief.decode().then(()=>{
     map.prepend(relief);
-    if (!map.closest('[hidden]') && relief.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!map.closest('[hidden],.staging') && relief.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       relief.animate([{opacity:0},{opacity:1}],{duration:280,easing:'ease-out'});
     }
   }).catch(()=>{}); // The map is still usable without terrain shading.
@@ -1128,8 +1121,7 @@ $('#go-pulse').onclick = () => setTab('pulse');
   try { savedTab = localStorage.getItem(TAB_KEY) || ''; } catch {}
   const initialTab = VALID_TABS.has(hashTab) ? hashTab : (VALID_TABS.has(savedTab) ? savedTab : 'weeks');
   setTab(initialTab, { scroll: false });
-  const savedY = savedScroll(initialTab);
-  if (savedY > 0) window.scrollTo({top:savedY,behavior:'instant'});
+
 })();
 window.addEventListener('hashchange', () => {
   const t = location.hash.slice(1);

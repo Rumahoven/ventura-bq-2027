@@ -7,14 +7,14 @@
 html{background:#0d0d10;color-scheme:dark}
 html.starting body{visibility:hidden}
 html.starting *,html.starting *::before,html.starting *::after{transition:none!important}
-html.waiting-art body::before{opacity:0}
+html.waiting-art .tab-layer::before{opacity:0}
 @media(prefers-reduced-motion:no-preference){
   html.revealing::after{
     content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;
     background:#0d0d10;animation:launch-reveal 180ms ease-out both
   }
   @keyframes launch-reveal{to{opacity:0}}
-  body::before{transition:opacity 320ms ease-out}
+  .tab-layer::before{transition:opacity 320ms ease-out}
 }
 </style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -51,10 +51,10 @@ html.waiting-art body::before{opacity:0}
   root.classList.add('starting', 'waiting-art');
 })();
 </script>
-<link rel="stylesheet" href="pulse.css?v=22">
+<link rel="stylesheet" href="pulse.css?v=23">
 <link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
-<script defer src="dashboard-motion.js?v=8"></script>
+<script defer src="dashboard-motion.js?v=9"></script>
 <script defer src="pulse-language.js?v=3"></script>
 <script defer src="pulse-history.js?v=11"></script>
 <script defer src="pulse-data.js?v=3"></script>
@@ -62,7 +62,7 @@ html.waiting-art body::before{opacity:0}
 <script defer src="pulse-recovery.js?v=4"></script>
 <script defer src="pulse-analysis.js?v=3"></script>
 <script defer src="pulse-view.js?v=11"></script>
-<script defer src="dashboard.js?v=9"></script>
+<script defer src="dashboard.js?v=10"></script>
 </head>
 <body>
 <!--__SPRITE__-->
@@ -100,7 +100,7 @@ html.waiting-art body::before{opacity:0}
   </div>
 </header>
 
-<main class="wrap" id="main">
+<main id="main">
   <!-- ══════════ TAB 1: WEEKS ══════════ -->
   <section id="tab-pulse" class="num" data-panel="pulse" hidden inert></section>
   <section id="tab-weeks" data-panel="weeks" class="stack" hidden inert>

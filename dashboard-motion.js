@@ -1,38 +1,56 @@
 // Shared motion for the dashboard. Ordinary scrolling stays entirely native.
 const dashboardUI = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const main = document.getElementById('main');
+  const root = document.getElementById('main');
+  let main, viewport;
+  for (const panel of root.querySelectorAll('[data-panel]')) {
+    const layer = document.createElement('div');
+    layer.className = 'tab-layer';
+    layer.hidden = true;
+    const scroll = document.createElement('div');
+    scroll.className = 'tab-scroll';
+    scroll.tabIndex = 0;
+    scroll.setAttribute('aria-label', panel.dataset.panel + ' training');
+    const wrap = document.createElement('div');
+    wrap.className = 'wrap';
+    panel.replaceWith(layer);
+    layer.append(scroll);
+    scroll.append(wrap);
+    wrap.append(panel);
+    scroll.addEventListener('scrollend', () => {
+      if (scroll === viewport) release();
+    });
+  }
   const springs = new Map();
   let nextId = 0;
   let stopReturn;
 
   // If a collapse removes the bottom of the document, keep the tapped row in
   // place. Reclaim this space when the user has actually stopped scrolling.
-  function reserve(y = window.scrollY) {
+  function reserve(y = viewport.scrollTop) {
     if (y <= 0) return;
-    const height = Math.ceil(y + document.documentElement.clientHeight - main.offsetTop) + 'px';
+    const height = Math.ceil(y + viewport.clientHeight - main.offsetTop) + 'px';
     if (main.style.minHeight !== height) main.style.minHeight = height;
   }
   function release() {
     if (!main.style.minHeight || springs.size) return;
     const panel = main.querySelector('[data-panel]:not([hidden])');
     const bottom = panel.getBoundingClientRect().bottom + parseFloat(getComputedStyle(main).paddingBottom);
-    if (scrollY <= 0 || bottom >= document.documentElement.clientHeight) main.style.minHeight = '';
+    if (viewport.scrollTop <= 0 || bottom >= viewport.clientHeight) main.style.minHeight = '';
     else reserve();
   }
-  if ('onscrollend' in document) document.addEventListener('scrollend',release);
-  else {
+  if (!('onscrollend' in document)) {
     let idle;
     document.addEventListener('scroll',()=>{
-      if (!main.style.minHeight || springs.size) return;
+      if (!main?.style.minHeight || springs.size) return;
       clearTimeout(idle);
       idle = setTimeout(release,180);
-    },{passive:true});
+    },{passive:true,capture:true});
   }
   function toTop() {
-    const y = scrollY;
+    const y = viewport.scrollTop;
     if (y <= 0 || stopReturn) return;
-    if (reduced.matches || y < 4) return window.scrollTo({top:0,behavior:'instant'});
+    if (reduced.matches || y < 4) return viewport.scrollTo({top:0,behavior:'instant'});
     // A native smooth scroll may deliver a final offset after the next tab
     // takes over. Only run this short glide on explicit re-selection, and
     // hand control back on the first sign of user input.
@@ -51,20 +69,20 @@ const dashboardUI = (() => {
     function glide(now) {
       const t = Math.max(0,Math.min(1,(now-start)/duration));
       const remaining=(1-t)**4*(1+4*t);
-      window.scrollTo({top:y*remaining,behavior:'instant'});
+      viewport.scrollTo({top:y*remaining,behavior:'instant'});
       if (t < 1) frame=requestAnimationFrame(glide);
       else { stopReturn(); release(); }
     }
     frame=requestAnimationFrame(glide);
   }
-  // WebKit can clamp scrollY while replacing a chart near the end of the
+  // WebKit can clamp viewport.scrollTop while replacing a chart near the end of the
   // page, even if the final content is just as tall. Hold the page through
   // the complete update and measure the new layout before releasing it.
   function preserve(update) {
-    const y = window.scrollY;
+    const y = viewport.scrollTop;
     reserve(y);
     update();
-    if (y > 0 && Math.abs(window.scrollY-y) > .5) window.scrollTo({top:y,behavior:'instant'});
+    if (y > 0 && Math.abs(viewport.scrollTop-y) > .5) viewport.scrollTo({top:y,behavior:'instant'});
     release();
   }
 
@@ -171,53 +189,86 @@ const dashboardUI = (() => {
     }
   }
 
-  // Capture only the viewport. Keep the outgoing frame over a fully painted
-  // destination while the document changes height and scroll position.
-  let transition, pending;
-  function switchView(update, immediate) {
-    transition?.skipTransition();
-    pending = update;
-    function commit() {
-      if (pending !== update) return;
-      pending = null;
-      update();
+  // Keep the live source mounted until the destination has settled and
+  // finished fading in. A later tap can replace a pending load, but cannot
+  // tear down a page in the middle of a blend.
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  let active, preparing, blend, queued;
+  async function show(panel, offset, draw, select, initial = false) {
+    if (blend) {
+      queued = panel === active ? null : () => show(panel, offset, draw, select);
+      return;
     }
-    if (immediate || reduced.matches || document.hidden || !document.startViewTransition) return commit();
-    const view = transition = document.startViewTransition(commit);
-    view.ready.catch(() => {}); // A faster tap can supersede this snapshot.
-    view.finished.finally(() => {
-      if (transition === view) transition = null;
-    });
-  }
-  function changeTab(previous,next,render) {
+    const interrupted = !!preparing;
+    preparing?.abort();
+    preparing = null;
+    if (panel === active) {
+      if (!interrupted) toTop();
+      return;
+    }
     stopReturn?.();
-    if (springs.size) settleSprings();
-    const moveFocus = previous.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
-    reserve();
-    previous.inert = true;
-    previous.hidden = true;
-    next.hidden = false;
-    next.inert = false;
-    render();
-    if (moveFocus) {
-      const title = next.querySelector('h1');
-      if (title) {
-        title.tabIndex = -1;
-        title.focus({preventScroll:true});
-      }
+    const controller = preparing = new AbortController();
+    const layer = panel.closest('.tab-layer');
+    const scroll = layer.querySelector('.tab-scroll');
+    const old = active?.closest('.tab-layer');
+    function discard() {
+      layer.hidden = panel.hidden = true;
+      layer.classList.remove('staging');
     }
-    main.style.minHeight = '';
+    controller.signal.addEventListener('abort', discard, {once:true});
+    layer.inert = true;
+    layer.classList.toggle('staging', !initial);
+    layer.hidden = panel.hidden = false;
+    const resources = draw();
+    if (!initial) {
+      await Promise.allSettled([resources, document.fonts.ready]);
+      if (controller.signal.aborted) return;
+      // ResizeObserver-driven charts may draw on the following frame.
+      await frame();
+      if (controller.signal.aborted) return;
+      scroll.scrollTop = offset;
+      await frame();
+      if (controller.signal.aborted) return;
+      scroll.scrollTop = offset;
+      await frame();
+      if (controller.signal.aborted) return;
+    } else scroll.scrollTop = offset;
+    preparing = null;
+    if (springs.size) settleSprings();
+    const moveFocus = old?.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    if (old) old.inert = true;
+    active = panel;
+    main = panel.parentElement;
+    viewport = scroll;
+    layer.inert = panel.inert = false;
+    select();
+    if (moveFocus) scroll.focus({preventScroll:true});
+    if (old && !reduced.matches && !document.hidden && layer.animate) {
+      blend = layer.animate([{opacity:.005},{opacity:1}],
+        {duration:380,easing:'cubic-bezier(.37,0,.18,1)',fill:'forwards'});
+      await blend.finished.catch(()=>{});
+    }
+    layer.classList.remove('staging');
+    if (old) {
+      old.hidden = true;
+      old.querySelector('[data-panel]').hidden = true;
+    }
+    blend?.cancel();
+    blend = null;
+    const after = queued;
+    queued = null;
+    after?.();
   }
   reduced.addEventListener('change',()=>{
     settleSprings();
-    transition?.skipTransition();
+    blend?.finish();
   });
   document.addEventListener('visibilitychange',()=>{
-    if (document.hidden) transition?.skipTransition();
+    if (document.hidden) blend?.finish();
     if (document.hidden && springs.size) settleSprings();
   });
   // Let keyboard navigation reach a newly opened descendant immediately.
-  main.addEventListener('focusin',e=>{
+  root.addEventListener('focusin',e=>{
     if (!e.target.matches(':focus-visible')) return;
     for (const job of springs.values()) if (job.clip?.contains(e.target)) return settleSprings();
   });
@@ -359,7 +410,7 @@ const dashboardUI = (() => {
       closing = false;
       dialog.close();
       opener?.focus({preventScroll:true});
-      if (Math.abs(scrollY-y) > .5) window.scrollTo({top:y,behavior:'instant'});
+      if (Math.abs(viewport.scrollTop-y) > .5) viewport.scrollTo({top:y,behavior:'instant'});
     }
     function close() {
       if (!dialog.open || closing) return;
@@ -375,7 +426,7 @@ const dashboardUI = (() => {
       if (e.clientX<b.left || e.clientX>b.right || e.clientY<b.top || e.clientY>b.bottom) close();
     };
     return source => {
-      y = window.scrollY;
+      y = viewport.scrollTop;
       opener = source;
       source?.focus({preventScroll:true});
       dialog.showModal();
@@ -385,5 +436,5 @@ const dashboardUI = (() => {
     };
   }
 
-  return {fold,switchView,changeTab,toTop,preserve,reserve,release,inspect,series,range,sheet};
+  return {fold,show,toTop,preserve,reserve,release,inspect,series,range,sheet};
 })();

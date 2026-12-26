@@ -851,11 +851,23 @@ html:has(.px-dialog[open]){overflow:hidden;overscroll-behavior:none}
 body{letter-spacing:-.012em;min-height:100svh}
 button:focus-visible,select:focus-visible,summary:focus-visible,.px-choice:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 button{transition:background .18s,color .18s}
-.wrap,.topbar-in,#main>[data-panel][hidden]{max-width:1300px;padding-inline:max(env(safe-area-inset-left),var(--pad)) max(env(safe-area-inset-right),var(--pad))}
+.wrap,.topbar-in{max-width:1300px;padding-inline:max(env(safe-area-inset-left),var(--pad)) max(env(safe-area-inset-right),var(--pad))}
 .wrap{padding-top:0}
-/* The wallpaper always paints below the dashboard, including during navigation. */
-#main{position:relative;z-index:1;isolation:isolate}
-#main>[data-panel][hidden]{display:none!important}
+/* Each tab owns its scroll position. Only the incoming layer fades,
+   over a fully opaque live page, with the header and dock outside both. */
+html,body{height:100%;overflow:hidden}
+#main{position:fixed;inset:0;z-index:1;isolation:isolate}
+.tab-layer{position:absolute;inset:0;isolation:isolate;background:var(--bg)}
+.tab-layer.staging{opacity:.005;z-index:1;pointer-events:none}
+.tab-scroll{
+  --bar:calc(var(--header-height) + env(safe-area-inset-top) + 1px);
+  position:absolute;inset:0;z-index:1;overflow:auto;overflow-x:hidden;
+  padding-top:var(--bar);scroll-padding-top:var(--bar);overflow-anchor:none;
+  overscroll-behavior-y:contain;touch-action:pan-y pinch-zoom
+}
+.tab-scroll:focus{outline:none}
+.tab-scroll>.wrap{display:flow-root}
+html:has(.px-dialog[open]) .tab-scroll{overflow:hidden}
 :root{--header-height:72px}
 .topbar-in{padding-block:0;height:var(--header-height)}
 .brand{gap:7px}
@@ -1697,17 +1709,15 @@ button.px-race{
   .race-target{grid-template-columns:1fr .85fr 1.1fr 1.3fr;gap:2px}
 }
 
-/* One stationary layer behind every tab. A real fixed element also works in
-   mobile Safari, where background-attachment:fixed isn't reliable. Keep its
-   light anchored to the width as the address bar changes the viewport. */
+/* Identical stationary artwork in each layer. No scroll-linked repaint. */
 body{isolation:isolate;background:none}
-body::before{
-  content:"";pointer-events:none;position:fixed;inset:0;min-height:100lvh;
+.tab-layer::before{
+  content:"";pointer-events:none;position:absolute;inset:0;min-height:100lvh;
   z-index:0;
   background:var(--bg) url(assets/ventura-glow.webp) center top / 100% clamp(770px,216vw,1140px) no-repeat;
 }
 @media(min-width:861px){
-  body::before{background-image:url(assets/ventura-glow-wide.webp);background-size:100% clamp(840px,74vw,1320px)}
+  .tab-layer::before{background-image:url(assets/ventura-glow-wide.webp);background-size:100% clamp(840px,74vw,1320px)}
 }
 
 /* Smoked glass lets the light through at the edges of the content. */
@@ -1827,7 +1837,7 @@ body::before{
 }
 @media(prefers-reduced-transparency:reduce){
   :root{--surface:var(--card)}
-  body::before{display:none}
+  .tab-layer::before{display:none}
   body,.seg-nav,.mob-nav,.px-dialog{background:#171619;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media(max-width:860px),(pointer:coarse){
@@ -2356,15 +2366,3 @@ body::before{
   #sleep-row b{font-size:15px}
 }
 @media(max-width:360px){.night-head #rec-verdict{font-size:10px}}
-
-/* Fade just the last painted screen. Never blend two translucent panels
-   over the wallpaper or transform a full scroll-length layer. */
-::view-transition{pointer-events:none}
-::view-transition-group(root){animation:none}
-::view-transition-image-pair(root){isolation:isolate}
-::view-transition-new(root){animation:none;mix-blend-mode:normal;opacity:1}
-::view-transition-old(root){
-  z-index:1;mix-blend-mode:normal;
-  animation:leave-tab 210ms cubic-bezier(.25,.1,.25,1) both
-}
-@keyframes leave-tab{from{opacity:1}to{opacity:0}}
