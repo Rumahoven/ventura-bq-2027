@@ -2,9 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="color-scheme" content="dark">
 <style>
 html{background:#0d0d10;color-scheme:dark}
+/* Size the root at first paint. A percentage can lock an installed iPhone
+   app to the shortened launch viewport. Keep the dock tied to the viewport. */
+@media (display-mode:standalone),(display-mode:fullscreen){
+  html:root,html:root body{height:100vh}
+}
+html.home-screen,html.home-screen body{height:100vh}
 html.starting body{visibility:hidden}
 html.starting *,html.starting *::before,html.starting *::after{transition:none!important}
 html.waiting-art .tab-layer::before{opacity:0}
@@ -17,10 +27,6 @@ html.waiting-art .tab-layer::before{opacity:0}
   .tab-layer::before{transition:opacity 320ms ease-out}
 }
 </style>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d0d10">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Ventura BQ — 11-Week Training Dashboard</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/ventura-icon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/ventura-touch.png">
@@ -31,24 +37,7 @@ html.waiting-art .tab-layer::before{opacity:0}
   // Restore the selected panel and its saved offset before showing the shell.
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const root = document.documentElement;
-  // On iPhone the Home Screen app can report a fixed viewport one status
-  // bar shorter than the display, even with viewport-fit=cover.
-  if (navigator.standalone) {
-    const sizeApp = () => {
-      const gap = screen.height - innerHeight;
-      const fullWidth = Math.abs(screen.width - innerWidth) <= 1;
-      if (fullWidth && innerWidth <= 540 && innerHeight > innerWidth && gap >= 0 && gap <= 80) {
-        root.style.setProperty('--app-height', screen.height + 'px');
-        root.classList.add('home-screen');
-      } else {
-        root.classList.remove('home-screen');
-        root.style.removeProperty('--app-height');
-      }
-    };
-    sizeApp();
-    addEventListener('resize', sizeApp);
-    addEventListener('pageshow', sizeApp);
-  }
+  if (navigator.standalone) root.classList.add('home-screen');
   const art = new Image();
   art.src = matchMedia('(min-width:861px)').matches
     ? 'assets/ventura-glow-wide.webp' : 'assets/ventura-glow.webp';
@@ -69,7 +58,7 @@ html.waiting-art .tab-layer::before{opacity:0}
   root.classList.add('starting', 'waiting-art');
 })();
 </script>
-<link rel="stylesheet" href="pulse.css?v=24">
+<link rel="stylesheet" href="pulse.css?v=25">
 <link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
 <script defer src="dashboard-motion.js?v=9"></script>

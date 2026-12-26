@@ -1817,11 +1817,6 @@ body{isolation:isolate;background:none}
   .mob-tab .mob-ic-pill{height:22px}
   .mob-tab .ic-lg{width:21px;height:21px}
   html{scroll-padding-bottom:calc(94px + env(safe-area-inset-bottom))}
-  /* Anchor the dock, its shading and the scrolling area to the same edge.
-     The dock's existing bottom inset still clears the home indicator. */
-  html.home-screen,html.home-screen body{height:var(--app-height);position:relative}
-  .home-screen #main,.home-screen .mob-nav,.home-screen body:after,
-  html.home-screen.revealing::after{position:absolute}
 }
 @media(max-width:540px){
   :root{--r:20px;--pad:clamp(10px,3.15vw,16px);--g:clamp(8px,2vw,11px)}
