@@ -46,7 +46,8 @@
 html{
   background:var(--bg);
   color:var(--ink);
-  scroll-behavior:smooth;
+  scroll-behavior:auto;
+  overflow-anchor:none;
   -webkit-text-size-adjust:100%;
 }
 body{
@@ -558,7 +559,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   border:1px solid var(--border);
   border-radius:var(--r-md);
   padding:10px 6px 6px;
-  touch-action:pan-y;
+  touch-action:pan-y pinch-zoom;
 }
 .chart-svg{width:100%;height:auto;display:block;overflow:visible;user-select:none}
 .chart-leg{
@@ -843,7 +844,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .countdown-pill{display:none}
 }
 </style>
-<link rel="stylesheet" href="pulse.css?v=6">
+<link rel="stylesheet" href="pulse.css?v=7">
 </head>
 <body>
 <!--__SPRITE__-->
@@ -1116,13 +1117,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 </nav>
 
 <script src="valley.js?v=3"></script>
+<script src="dashboard-motion.js?v=1"></script>
 <script src="pulse-language.js?v=3"></script>
-<script src="pulse-history.js?v=5"></script>
+<script src="pulse-history.js?v=7"></script>
 <script src="pulse-data.js?v=3"></script>
-<script src="pulse-charts.js?v=4"></script>
+<script src="pulse-charts.js?v=7"></script>
 <script src="pulse-recovery.js?v=3"></script>
 <script src="pulse-analysis.js?v=3"></script>
-<script src="pulse-view.js?v=5"></script>
+<script src="pulse-view.js?v=7"></script>
 <script>
 const D = /*__DATA__*/null;
 const RACE_DATE = '2027-02-21';
@@ -1171,12 +1173,23 @@ let progressDrawn = false, venturaDrawn = false, currentTab = 'weeks';
 const VALID_TABS = new Set(['weeks', 'progress', 'pulse', 'ventura']);
 const TAB_KEY = 'venturaActiveTab';
 const SCROLL_KEY = 'venturaTabScroll:';
+const tabOffsets = new Map();
 function saveScroll() {
-  try { sessionStorage.setItem(SCROLL_KEY + currentTab, String(Math.round(window.scrollY || 0))); } catch {}
+  const y = Math.max(0,window.scrollY);
+  tabOffsets.set(currentTab,y);
+  try { sessionStorage.setItem(SCROLL_KEY + currentTab, String(y)); } catch {}
+}
+function savedScroll(tab) {
+  if (tabOffsets.has(tab)) return tabOffsets.get(tab);
+  try { return Math.max(0,Number(sessionStorage.getItem(SCROLL_KEY+tab)) || 0); } catch { return 0; }
 }
 function setTab(name, opts = {}) {
   const next = VALID_TABS.has(name) ? name : 'weeks';
-  if (opts.scroll !== false && next !== currentTab) saveScroll();
+  if (opts.scroll !== false) {
+    if (next === currentTab) return;
+    saveScroll();
+    dashboardUI.changeTab();
+  }
   currentTab = next;
   $$('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== next; });
   $$('[data-tab]').forEach(btn => { btn.classList.toggle('on', btn.dataset.tab === next); btn.setAttribute('aria-current', btn.dataset.tab === next ? 'page' : 'false'); });
@@ -1188,7 +1201,12 @@ function setTab(name, opts = {}) {
   if (next === 'pulse' && !$('#tab-pulse').children.length) renderPulse();
   if (next === 'progress' && !progressDrawn) { renderProgress(); progressDrawn = true; }
   if (next === 'ventura' && !venturaDrawn) { renderVentura(); venturaDrawn = true; }
-  if (opts.scroll !== false) window.scrollTo({top:0,behavior:'instant'});
+  if (opts.scroll !== false) {
+    const y = savedScroll(next);
+    if (tabOffsets.has(next)) dashboardUI.reserve(y);
+    window.scrollTo({top:y,behavior:'instant'});
+    dashboardUI.release();
+  }
 }
 $$('[data-tab]').forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
 window.addEventListener('pagehide', saveScroll);
@@ -1440,33 +1458,19 @@ function renderWeeks() {
   $('#active-list').innerHTML = active.map(a => renderWeekCard(a.item, a.idx, a.idx === curIdx)).join('');
 
   labelTables($('#tab-weeks'));
-  $('#completed-btn').addEventListener('click', () => {
-    const list = $('#completed-list');
-    const open = list.hidden;
-    list.hidden = !open;
-    $('#completed-btn').setAttribute('aria-expanded', String(open));
-    $('#completed-btn .wk-caret').style.transform = open ? 'rotate(180deg)' : '';
+  $('#completed-btn').addEventListener('click', e => {
+    dashboardUI.fold(e.currentTarget, $('#completed-list'));
   });
-
   $('#tab-weeks').addEventListener('click', e => {
     const wkBtn = e.target.closest('[data-wk-toggle]');
     if (wkBtn) {
-      const card = wkBtn.closest('.wk-card');
-      const body = card.querySelector('.wk-body');
-      const willOpen = body.hidden;
-      body.hidden = !willOpen;
-      card.classList.toggle('open', willOpen);
-      wkBtn.setAttribute('aria-expanded', String(willOpen));
+      dashboardUI.fold(wkBtn, wkBtn.closest('.wk-card').querySelector('.wk-body'));
       return;
     }
     const spBtn = e.target.closest('[data-split-toggle]');
     if (spBtn) {
       const sp = spBtn.closest('.day-row').querySelector('.day-splits');
-      if (sp) {
-        const willOpen = sp.hidden;
-        sp.hidden = !willOpen;
-        spBtn.setAttribute('aria-expanded', String(willOpen));
-      }
+      if (sp) dashboardUI.fold(spBtn,sp);
       return;
     }
     const cpBtn = e.target.closest('[data-copy-wk]');
@@ -1482,7 +1486,8 @@ function renderWeeks() {
 
 // ── Reusable Touch-Scrub Helper ──
 function attachScrub(svg, xs, onIdx) {
-  const hit = e => {
+  let selected = -1;
+  dashboardUI.inspect(svg, e => {
     const rect = svg.getBoundingClientRect();
     const vb = svg.viewBox.baseVal;
     const px = ((e.clientX - rect.left) / rect.width) * vb.width;
@@ -1491,10 +1496,10 @@ function attachScrub(svg, xs, onIdx) {
       const d = Math.abs(xs[i] - px);
       if (d < dist) { dist = d; best = i; }
     }
+    if (selected === best) return;
+    selected = best;
     onIdx(best);
-  };
-  svg.addEventListener('pointerdown', e => { svg.setPointerCapture?.(e.pointerId); hit(e); });
-  svg.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'mouse') hit(e); });
+  });
 }
 
 // ── Render Tab 2: Progress ──
@@ -1884,9 +1889,8 @@ $('#go-pulse').onclick = () => setTab('pulse');
   try { savedTab = localStorage.getItem(TAB_KEY) || ''; } catch {}
   const initialTab = VALID_TABS.has(hashTab) ? hashTab : (VALID_TABS.has(savedTab) ? savedTab : 'weeks');
   setTab(initialTab, { scroll: false });
-  let savedY = 0;
-  try { savedY = Number(sessionStorage.getItem(SCROLL_KEY + initialTab) || 0); } catch {}
-  if (savedY > 0) requestAnimationFrame(() => window.scrollTo({top:savedY,behavior:'instant'}));
+  const savedY = savedScroll(initialTab);
+  if (savedY > 0) window.scrollTo({top:savedY,behavior:'instant'});
 })();
 window.addEventListener('hashchange', () => {
   const t = location.hash.slice(1);

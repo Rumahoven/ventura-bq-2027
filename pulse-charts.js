@@ -123,9 +123,12 @@
     const pin = get('pin'), bubble = get('bubble'), pop = get('pop');
     const ticks = plot.querySelectorAll('.pwc-day');
     const initial = Math.max(0,latest);
-    let active;
+    let active, inspecting;
     function select(i, inspect) {
-      active = Math.min(days.length-1, Math.max(0,i));
+      const index = Math.min(days.length-1, Math.max(0,i));
+      if (active === index && inspect === inspecting) return;
+      inspecting = inspect;
+      active = index;
       const day = days[active];
       const amount = day.done ? day.actual : day.target;
       const top = y(amount);
@@ -158,10 +161,9 @@
       const box = plot.getBoundingClientRect();
       select(Math.round((e.clientX-box.left)/box.width*(days.length-1)),true);
     }
-    scrub.onpointerdown = e => { scrub.focus({preventScroll:true}); point(e); };
-    scrub.onpointermove = point;
+    dashboardUI.inspect(scrub, point);
     scrub.onpointerleave = e => { if (e.pointerType==='mouse') reset(); };
-    scrub.onpointercancel = scrub.onblur = reset;
+    scrub.onblur = reset;
     scrub.onkeydown = e => {
       const keys = {ArrowLeft:active-1,ArrowRight:active+1,ArrowUp:active+1,ArrowDown:active-1,Home:0,End:days.length-1};
       if (e.key==='Escape') return reset();

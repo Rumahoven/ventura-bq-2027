@@ -37,7 +37,7 @@ window.pulseHistory = function(el,D,patterns) {
   .ph summary{list-style:none;display:flex;align-items:center;gap:10px;color:var(--pearl);font-weight:600;cursor:pointer;letter-spacing:-.02em}
   .ph summary::-webkit-details-marker{display:none}
   .ph summary::after{content:'';width:7px;height:7px;border-right:1.5px solid var(--slate);border-bottom:1.5px solid var(--slate);margin:0 5px 4px auto;transform:rotate(45deg)}
-  .ph details[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+  .ph summary[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}
   .ph>details>summary{font-size:17px}
   .ph summary svg{width:20px;color:var(--accent)}
   .ph-toolbar{margin:21px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -190,7 +190,9 @@ window.pulseHistory = function(el,D,patterns) {
     const slider=get('.ph-scrub'), plot=get('.ph-plot'), read=get('.ph-read');
     let index;
     function select(i){
-      index=Math.max(0,Math.min(period-1,i));
+      const next=Math.max(0,Math.min(period-1,i));
+      if (next===index) return;
+      index=next;
       const w=weeks[index];
       const detail=w.label+' – '+date(w.end)+(key.startsWith('band')?' · estimated':key.toLowerCase().includes('load') && w.loadDate?' · reading '+date(w.loadDate):'');
       read.innerHTML=`<strong>${format(metric,points[index])}</strong> ${detail}`;
@@ -199,10 +201,10 @@ window.pulseHistory = function(el,D,patterns) {
       get('.ph-cursor').style.left=x(index)+'%';
       plot.querySelectorAll('.ph-dot').forEach(dot=>dot.classList.toggle('ph-active',Number(dot.dataset.i)===index));
     }
-    slider.onpointermove=slider.onpointerdown=e=>{
+    dashboardUI.inspect(slider,e=>{
       const box=plot.getBoundingClientRect();
       select(Math.round((e.clientX-box.left)/box.width*(period-1)));
-    };
+    });
     slider.onkeydown=e=>{
       const keys={ArrowRight:index+1,ArrowUp:index+1,ArrowLeft:index-1,ArrowDown:index-1,Home:0,End:period-1};
       if(Object.hasOwn(keys,e.key)){e.preventDefault();select(keys[e.key]);}
@@ -264,6 +266,7 @@ window.pulseHistory = function(el,D,patterns) {
       ['Steps per minute',spm?Math.round(spm):'—'],['Speed workouts',runs.filter(r=>r.type==='quality').length]
     ];
     const months = [...new Set(runs.map(r=>r.date.slice(0,7)))];
+    const expanded=[...el.querySelectorAll('.ph-body summary')].map(s=>s.getAttribute('aria-expanded')==='true');
     get('.ph-body').innerHTML=`
       <p>${date(weeks[0].start)} – ${date(D.asof)} · ${period} weeks including this week</p>
       <div class="ph-stat">${stats.map(([name,value])=>`<div>${name}<strong>${value}</strong></div>`).join('')}</div>
@@ -285,6 +288,11 @@ window.pulseHistory = function(el,D,patterns) {
       <p>We assume a steady pace within each recorded lap and look for the fastest continuous stretch. We skip runs if lap totals differ from the run by more than 2% in distance or 3% in time.</p></details>
       <details><summary>Speed workouts and long runs</summary>
       ${quality.length?`<div class="ph-scroll" role="region" aria-label="Session details">${table(['Date','Session','Miles','Pace /mi','Avg bpm','Peak bpm','Gain (ft)'],quality.map(r=>[date(r.date),safe(r.name),r.miles.toFixed(2),pace(r.pace),r.hr??'—',Math.max(0,...r.splits.map(s=>s[3]||0))||'—',r.gain??'—']))}</div><p>Peak heart rate is the highest recorded split maximum.</p>`:'<p>No sessions in this period.</p>'}</details>`;
+    el.querySelectorAll('.ph-body details').forEach((details,i)=>{
+      if (!expanded[i]) return;
+      details.open=true;
+      details.querySelector('summary').setAttribute('aria-expanded','true');
+    });
     labelTables(el);
   }
   history=build(length);
@@ -374,10 +382,16 @@ window.pulseHistory = function(el,D,patterns) {
     };
   });
   inspect(sample.length-1);
-  get('details').ontoggle=e=>{
-    if(!e.target.open || get('.ph-body').childElementCount) return;
-    show(period);
-  };
+  el.addEventListener('click',e=>{
+    const summary=e.target.closest('summary');
+    if (!summary) return;
+    e.preventDefault();
+    if (!get('.ph-body').childElementCount) {
+      dashboardUI.reserve();
+      show(period);
+    }
+    dashboardUI.fold(summary);
+  });
   get('select').onchange=chart;
   el.querySelectorAll('[data-weeks]').forEach(b=>b.onclick=()=>show(Number(b.dataset.weeks)));
 };

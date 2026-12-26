@@ -34,19 +34,19 @@ window.renderPulse = function renderPulse(){
     <h1>Pulse</h1><span>${dayLabel(TODAY_ISO)}</span>
   </header>`;
   const {doneMi,planMi}=curWk.m;
-  // Compact links to the same comparisons and mileage plot further down the page.
+  // These shortcuts open the same comparisons without moving the page.
   const latest=mp.latest, diff=latest && latest.hr-166;
   const direction=easy.delta>0?'slower':easy.delta<0?'faster':'unchanged';
   const quickStats = `<div class="quick-stats">
-    <button class="widget px-go" data-chart="weekly-chart">
+    <button class="widget px-go" aria-haspopup="dialog" data-chart="weekly-chart">
       <span>This week ${icon('next')}</span><b>${doneMi.toFixed(1)} <small>mi</small></b>
       <span>of ${+planMi.toFixed(1)} mi</span>
     </button>
-    <button class="widget" data-chart="easy-trend">
+    <button class="widget" aria-haspopup="dialog" data-chart="easy-trend">
       <span>Easy pace ${icon('next')}</span><b>${easy.delta==null?'—':easy.delta===0?'Steady':Math.abs(easy.delta)+' <small>sec</small>'}</b>
       <span>${easy.delta==null?'More runs needed':easy.delta===0?'At same effort':direction+' per mile'}</span>
     </button>
-    <button class="widget" data-chart="race-trend">
+    <button class="widget" aria-haspopup="dialog" data-chart="race-trend">
       <span>${latest?'At '+clock(latest.pace)+'/mi':'Race effort'} ${icon('next')}</span><b>${latest?latest.hr+' <small>bpm</small>':'—'}</b>
       <span>${!latest?'More runs needed':!diff?'On target':Math.abs(diff)+(diff>0?' above':' below')+' target'}</span>
     </button>
@@ -169,14 +169,6 @@ window.renderPulse = function renderPulse(){
     <dialog class="px-dialog"><div class="px-row"><h2 id="px-topic"></h2><button class="px-close" aria-label="Close">${icon('close')}</button></div><div class="px-dialog-body"></div></dialog>`;
   pulseHistory(find('#px-history'),D,find('.patterns'));
   find('.px-race').onclick=()=>setTab('ventura');
-  root.querySelectorAll('[data-chart]').forEach(button=>button.onclick=()=>{
-    const chart=document.getElementById(button.dataset.chart);
-    if (chart.id==='weekly-chart') drawWeek(cur);
-    chart.focus({preventScroll:true});
-    chart.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
-    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
-      chart.animate([{boxShadow:'0 0 0 2px #77baff'},{boxShadow:'0 0 0 2px transparent'}],{duration:850});
-  });
   const picker=find('.px-switch');
   function drawWeek(index){
     const w=D.weeks[index], end=w.days.at(-1).date;
@@ -209,9 +201,10 @@ window.renderPulse = function renderPulse(){
       `<div class="px-grid" style="top:${y(v)}%"><span>${format(v)}</span></div>`).join('');
     const label=p=>paired?`${fmtMD(p.date)} · ${clock(p.pace)}/mi vs ${clock(p.priorPace)}/mi on ${fmtMD(p.priorDate)} · ${p.hr} bpm`
       :`${fmtMD(p.date)} · ${p.mi} mi at ${clock(p.pace)}/mi · ${p.hr} bpm`;
+    const fill=el.closest('dialog')?'px-rose-detail':'px-rose';
     const draw=paired?'':`<svg preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
-      <defs><linearGradient id="px-rose" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-      <path d="${line}V100H${x(0)}Z" fill="url(#px-rose)"/>
+      <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+      <path d="${line}V100H${x(0)}Z" fill="url(#${fill})"/>
       <path d="${line}" stroke="currentColor" stroke-width="2.3" fill="none" vector-effect="non-scaling-stroke"/>
       <path d="M0 ${y(166)}H100" stroke="#c0c9d3" stroke-width="1.3" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
       </svg>`;
@@ -227,7 +220,10 @@ window.renderPulse = function renderPulse(){
         </button>`;
       }).join('')}</div><div class="px-readout"></div>`;
     const buttons=Array.from(el.querySelectorAll('button'));
+    let highlighted=-1;
     function highlight(i){
+      if (i===highlighted) return;
+      highlighted=i;
       buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
       el.lastElementChild.textContent=label(points[i]);
     }
@@ -237,7 +233,7 @@ window.renderPulse = function renderPulse(){
       b.onkeydown=e=>{
         if(['ArrowLeft','ArrowRight'].includes(e.key)){
           e.preventDefault();
-          buttons[i+(e.key==='ArrowLeft'?-1:1)]?.focus();
+          buttons[i+(e.key==='ArrowLeft'?-1:1)]?.focus({preventScroll:true});
         }
       };
     });
@@ -287,25 +283,59 @@ window.renderPulse = function renderPulse(){
   }
   if(sessions.key.length){
     const choice=find('.px-choice select');
-    choice.onchange=()=>review(sessions.key[choice.selectedIndex]);
+    choice.onchange=()=>{
+      dashboardUI.reserve();
+      review(sessions.key[choice.selectedIndex]);
+      dashboardUI.release();
+    };
     review(sessions.key[0]);
   }
   const dialog=find('dialog');
   dialog.setAttribute('aria-labelledby','px-topic');
-  find('.px-close').onclick=()=>dialog.close();
-  dialog.onclick=e=>{if(e.target===dialog) {
-    const box=dialog.getBoundingClientRect();
-    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close();
-  }};
-  function open(title,body){
-    find('#px-topic').textContent=title;
-    find('.px-dialog-body').innerHTML=body;
+  const show = dashboardUI.sheet(dialog);
+  const body = find('.px-dialog-body');
+  dialog.addEventListener('close',()=>{if(!dialog.open) body.replaceChildren()});
+
+  // Render a separate chart inside the sheet. The selected data point and
+  // position of the original chart stay intact when the sheet closes.
+  function preview(key) {
+    if (key==='weekly-chart') {
+      const week=D.weeks[cur];
+      const rows=week.days.map(day=>{
+        const runs=D.runs.filter(r=>r.date===day.date);
+        const miles=runs.reduce((sum,r)=>sum+r.mi,0);
+        return [dayLabel(day.date),day.mi?day.mi+' mi':'Rest',day.date>D.asof?'—':miles.toFixed(1)+' mi'];
+      });
+      body.innerHTML=`<div class="px-week-detail current-week"></div>${table(['Day','Plan','Actual'],rows)}`;
+      pulseWeekChart(body.firstElementChild,D,week);
+    } else {
+      const source=document.getElementById(key), paired=key==='easy-trend';
+      const section=document.createElement('div');
+      section.className='px-quick-detail '+(paired?'px-easy':'px-mp');
+      const plot=document.createElement('div');
+      const copy=selector=>source.querySelector(selector).cloneNode(true);
+      section.append(copy('h3'),copy('p'),copy('.px-legend'),plot,copy('.px-insight'));
+      body.replaceChildren(section);
+      trend(plot,paired?easy.points:mp.points,paired);
+    }
+    find('#px-topic').textContent=document.getElementById(key).querySelector('h2').textContent;
     labelTables(dialog);
-    dialog.showModal();
-    dialog.scrollTop=0;
   }
   root.addEventListener('click',e=>{
-    switch(e.target.closest('[data-info]')?.dataset.info){
+    const trigger=e.target.closest('[data-info],[data-chart]');
+    if(!trigger) return;
+    if(trigger.dataset.chart){
+      preview(trigger.dataset.chart);
+      show(trigger);
+      return;
+    }
+    function open(title,html){
+      find('#px-topic').textContent=title;
+      body.innerHTML=html;
+      labelTables(dialog);
+      show(trigger);
+    }
+    switch(trigger.dataset.info){
       case 'easy':
         open('Comparing easy runs',`<p>We paired days from ${fmtMD(easy.start)}–${fmtMD(D.asof)} with days in the previous four weeks. The laps we compare have the same average heart rate, between 136 and 144 beats per minute. If several laps match, we take the middle pace. Each day counts once.</p>
           <p>We use laps of at least 0.8 miles from runs of 3.5 to just under 12 miles averaging up to 148 bpm. We leave out sustained fast efforts. Pace estimates account for hills. Heat, weather and fatigue can still affect the comparison.</p>
