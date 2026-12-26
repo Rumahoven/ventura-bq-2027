@@ -1745,17 +1745,14 @@ body::before{
 }
 #main .ds-pill.today{background:var(--lens)}
 .px-dialog{background:linear-gradient(146deg,#272226f7,#18171afc);border-color:#ffffff1a;box-shadow:inset 0 1px #ffffff0b}
-.race-text,.patterns-head,#tab-weeks .sec-hd,.px-section,.bar-foot{isolation:isolate;position:relative}
+.race-text,#tab-weeks .sec-hd{isolation:isolate;position:relative}
 .race-text:before{
   content:"";position:absolute;pointer-events:none;inset:-38px -9px -19px -9vw;z-index:-1;
   background:radial-gradient(ellipse 98% 59% at 17% 51%,#080608a1,#0b0a0d77 53%,transparent)
 }
-:is(.patterns-head,#tab-weeks .sec-hd,.px-section,.bar-foot):before{
+#tab-weeks .sec-hd:before{
   content:"";position:absolute;pointer-events:none;z-index:-1;inset:-13% calc(0px - var(--pad));
   background:linear-gradient(0deg,transparent,#0d0d1165 25%,#0d0d1165 75%,transparent)
-}
-@media(max-width:760px){
-  #tab-pulse .patterns-head:before{right:calc(2px - var(--pad))}
 }
 
 /* Layer the navigation's reflections over a dark translucent tint. WebKit
