@@ -298,6 +298,30 @@ window.pulseHistory = function(el,D,patterns) {
   const captions=['Running distance','Miles by run type','Minutes by heart rate (bpm)'];
   const groups=[['miles'],types,bands.map((_,i)=>'band'+i)];
   const names=[['Miles'],['Easy','Long','Speed'],bands];
+  // The centre of each blend is the measured cumulative boundary. Limit
+  // its width on either side so even short segments retain their own hue.
+  const palettes=[
+    ['#80caff'],
+    ['#54dec2','#69afff','#e0b0ff'],
+    ['#72bcff','#50debd','#cded77','#ffdc72','#ff879f']
+  ];
+  function column(w,keys,series,ceiling) {
+    const parts=keys.map((k,i)=>({value:w[k],tone:palettes[series][i]})).filter(p=>p.value>0);
+    const total=sum(parts,p=>p.value);
+    if(!total) return '';
+    const percent=v=>(100*v/total).toFixed(4)+'%';
+    const stops=[parts[0].tone+' 0%'];
+    let edge=0;
+    for(let k=1;k<parts.length;k++){
+      const before=parts[k-1],after=parts[k];
+      edge+=before.value;
+      const half=Math.min(ceiling*.048,before.value*.36,after.value*.36);
+      stops.push(before.tone+' '+percent(edge-half),after.tone+' '+percent(edge+half));
+    }
+    stops.push(parts.at(-1).tone+' 100%');
+    const paint=series===0?'linear-gradient(to top,#4283ed,#64aeff 58%,#8bd6ff)':'linear-gradient(to top,'+stops.join(',')+')';
+    return `<i class="column" style="height:${100*total/ceiling}%;background-image:${paint};--peak:${parts.at(-1).tone}"></i>`;
+  }
   const totals = groups.map(keys=>sample.map(w=>sum(keys,k=>w[k]||0)));
   patterns.innerHTML=`<div class="patterns-head"><h2>Last ${sample.length} weeks</h2><span></span></div><div class="patterns-grid">${groups.map((keys,j)=>{
     const step=j===2?60:10, ceiling=step*Math.max(1,Math.ceil(Math.max(...totals[j])/step));
@@ -305,24 +329,36 @@ window.pulseHistory = function(el,D,patterns) {
       <h3>${captions[j]}</h3>
       <div class="bars"><div class="bar-scale" aria-hidden="true"><span>${ceiling}</span><span>${ceiling/2}</span><span>0</span></div>${sample.map((w,i)=>{
         const tip=names[j].map((n,k)=>n+' '+(w[keys[k]]==null?'—':mi(w[keys[k]]))+(j===2?' min':' mi')).join(', ');
-        return `<button aria-label="${w.label} · ${tip}" data-week="${i}">${keys.map((k,p)=>`<i class="shade-${p}" style="height:${(w[k]||0)*100/ceiling}%"></i>`).join('')}</button>`;
+        return `<button aria-label="${w.label} · ${tip}" data-week="${i}">${column(w,keys,j,ceiling)}</button>`;
       }).join('')}</div>
       <div class="bar-dates"><span>${sample[0].label}</span><span>${sample[Math.floor(sample.length/2)].label}</span><span>${sample.at(-1).label}</span></div>
       <div class="bar-week"></div><div class="bar-key"></div>
     </article>`;
   }).join('')}</div><p class="bar-foot">Heart rate minutes are estimates based on each lap’s average. Runs of 13 miles or more count as long.</p>`;
+  let selected=-1;
   function inspect(index){
+    if(index===selected) return;
+    selected=index;
     const w=sample[index];
     patterns.querySelectorAll('.patterns-head span,.bar-week').forEach(el=>el.textContent=w.label+' – '+date(w.end)+(new Date(w.end).getUTCDay()===0?'':' · partial week'));
     patterns.querySelectorAll('[data-week]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.week)===index));
     patterns.querySelectorAll('.bar-key').forEach((key,j)=>{
       key.innerHTML=j===0?`<b>${mi(w.miles)} mi</b> · ${w.count} ${w.count===1?'run':'runs'} · ${duration(w.minutes)}`:
-        j===2 && !w.zones ? 'No recorded heart rates' : groups[j].map((k,p)=>`<span><i class="shade-${p}"></i>${names[j][p]} ${j===2?Math.round(w[k])+' min':mi(w[k])}</span>`).join('');
+        j===2 && !w.zones ? 'No recorded heart rates' : groups[j].map((k,p)=>`<span><i style="background:${palettes[j][p]}"></i>${names[j][p]} ${j===2?Math.round(w[k])+' min':mi(w[k])}</span>`).join('');
     });
   }
   patterns.querySelectorAll('[data-week]').forEach(b=>{
     b.onfocus=b.onclick=()=>inspect(Number(b.dataset.week));
     b.onpointerenter=e=>{ if(e.pointerType==='mouse') inspect(Number(b.dataset.week)); };
+  });
+  patterns.querySelectorAll('.bars').forEach(plot=>{
+    plot.onpointermove=e=>{
+      if(e.pointerType==='mouse') return;
+      const rect=plot.getBoundingClientRect();
+      if(Math.abs(e.movementY)>Math.abs(e.movementX)) return;
+      const x=(e.clientX-rect.left)/rect.width;
+      if(x>=0 && x<1) inspect(Math.floor(x*sample.length));
+    };
   });
   inspect(sample.length-1);
   get('details').ontoggle=e=>{

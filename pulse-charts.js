@@ -98,8 +98,15 @@
                   <stop stop-color="var(--mileage)" stop-opacity=".24"/>
                   <stop offset="1" stop-color="var(--mileage)" stop-opacity=".015"/>
                 </linearGradient>
+                <linearGradient id="${id}-edge">
+                  <stop offset="0" stop-color="white" stop-opacity=".28"/>
+                  <stop offset=".14" stop-color="white"/>
+                  <stop offset=".80" stop-color="white"/>
+                  <stop offset="1" stop-color="white" stop-opacity="0"/>
+                </linearGradient>
+                <mask id="${id}-fade" maskContentUnits="objectBoundingBox"><rect width="1" height="1" fill="url(#${id}-edge)"/></mask>
               </defs>
-              ${latest>0?`<path fill="url(#${id})" d="${actual} L${latest*3} 100 L0 100 Z"/>`:''}
+              ${latest>0?`<path mask="url(#${id}-fade)" fill="url(#${id})" d="${actual} L${latest*3} 100 L0 100 Z"/>`:''}
               <path fill="none" stroke="var(--planned)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round" vector-effect="non-scaling-stroke" d="${plan}"/>
               <path fill="none" stroke="var(--mileage)" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 1px 4px #82b4ff4d)" d="${actual}"/>
             </svg>
