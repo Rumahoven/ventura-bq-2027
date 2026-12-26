@@ -212,31 +212,26 @@ window.renderPulse = function renderPulse(){
     el.innerHTML=`<div class="px-plot">${grid}${draw}
       ${points.map((p,i)=>{
         const top=dots[i][1],other=paired?y(p.priorPace):0;
-        return `<button aria-label="${label(p)}" style="width:${100/points.length}%">
+        return `<button tabindex="-1" aria-pressed="false" aria-label="${label(p)}" style="width:${100/points.length}%">
           ${paired?`<i class="px-thread" style="top:${Math.min(top,other)}%;height:${Math.abs(top-other)}%"></i>
           <i class="px-dot older" style="top:${other}%"></i>`:''}
           <i class="px-dot" style="top:${top}%"></i>
           ${ticks.has(i)?`<span>${fmtMD(p.date)}</span>`:''}
         </button>`;
       }).join('')}</div><div class="px-readout"></div>`;
-    const buttons=Array.from(el.querySelectorAll('button'));
+    const buttons=dashboardUI.series(el.firstElementChild,highlight);
     let highlighted=-1;
     function highlight(i){
       if (i===highlighted) return;
+      if (highlighted>=0) {
+        buttons[highlighted].setAttribute('aria-pressed','false');
+        buttons[highlighted].tabIndex=-1;
+      }
+      buttons[i].tabIndex=0;
+      buttons[i].setAttribute('aria-pressed','true');
       highlighted=i;
-      buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k));
       el.lastElementChild.textContent=label(points[i]);
     }
-    buttons.forEach((b,i)=>{
-      b.onfocus=b.onclick=()=>highlight(i);
-      b.onpointerenter=e=>{if(e.pointerType==='mouse')highlight(i)};
-      b.onkeydown=e=>{
-        if(['ArrowLeft','ArrowRight'].includes(e.key)){
-          e.preventDefault();
-          buttons[i+(e.key==='ArrowLeft'?-1:1)]?.focus({preventScroll:true});
-        }
-      };
-    });
     highlight(points.length-1);
   }
   trend(find('#px-easy-chart'),easy.points,true);
@@ -283,11 +278,7 @@ window.renderPulse = function renderPulse(){
   }
   if(sessions.key.length){
     const choice=find('.px-choice select');
-    choice.onchange=()=>{
-      dashboardUI.reserve();
-      review(sessions.key[choice.selectedIndex]);
-      dashboardUI.release();
-    };
+    choice.onchange=()=>dashboardUI.preserve(()=>review(sessions.key[choice.selectedIndex]));
     review(sessions.key[0]);
   }
   const dialog=find('dialog');

@@ -9,10 +9,15 @@
 <title>Ventura BQ — 11-Week Training Dashboard</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/ventura-icon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/ventura-touch.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{
+  font-family:Inter;
+  font-style:normal;
+  font-weight:400 700;
+  font-display:optional;
+  src:url(assets/inter-latin.woff2) format("woff2");
+}
 :root{
   --bg:#09090b;
   --card:#111114;
@@ -844,7 +849,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .countdown-pill{display:none}
 }
 </style>
-<link rel="stylesheet" href="pulse.css?v=7">
+<link rel="stylesheet" href="pulse.css?v=8">
+<link rel="stylesheet" href="pulse-history.css?v=1">
 </head>
 <body>
 <!--__SPRITE__-->
@@ -912,7 +918,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
       <span class="sec-sub num" id="sched-meta">Linked to COROS</span>
     </div>
 
-    <div id="completed-wrap" hidden class="stack" style="gap:10px">
+    <div id="completed-wrap" hidden class="stack">
       <button class="drawer-btn" id="completed-btn" type="button" aria-expanded="false">
         <span id="completed-label">Completed weeks</span>
         <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>
@@ -1117,14 +1123,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 </nav>
 
 <script src="valley.js?v=3"></script>
-<script src="dashboard-motion.js?v=1"></script>
+<script src="dashboard-motion.js?v=2"></script>
 <script src="pulse-language.js?v=3"></script>
-<script src="pulse-history.js?v=7"></script>
+<script src="pulse-history.js?v=8"></script>
 <script src="pulse-data.js?v=3"></script>
 <script src="pulse-charts.js?v=7"></script>
 <script src="pulse-recovery.js?v=3"></script>
 <script src="pulse-analysis.js?v=3"></script>
-<script src="pulse-view.js?v=7"></script>
+<script src="pulse-view.js?v=8"></script>
 <script>
 const D = /*__DATA__*/null;
 const RACE_DATE = '2027-02-21';
@@ -1208,7 +1214,10 @@ function setTab(name, opts = {}) {
     dashboardUI.release();
   }
 }
-$$('[data-tab]').forEach(btn => btn.addEventListener('click', () => setTab(btn.dataset.tab)));
+$$('[data-tab]').forEach(btn => btn.addEventListener('click', () => {
+  if (btn.dataset.tab === currentTab) dashboardUI.toTop();
+  else setTab(btn.dataset.tab);
+}));
 window.addEventListener('pagehide', saveScroll);
 
 // ── Run matching + bike awareness ──
@@ -1774,8 +1783,10 @@ function computeSplits(targetSecs) {
 }
 
 let currentSplits = computeSplits(10000);
-function updateGoal(secs) {
-  try { localStorage.venturaGoal = secs; } catch {}
+function updateGoal(secs, save = true) {
+  if (save) {
+    try { localStorage.venturaGoal = secs; } catch {}
+  }
   $('#explorer').href = location.protocol==='file:'?'Ventura-3D.html?goal='+secs+'#mi=0':(matchMedia('(pointer:coarse), (max-width: 820px)').matches?'Ventura-Mobile.html':'Ventura.html')+'?goal=' + secs;
   currentSplits = computeSplits(secs);
   const avg = secs / 26.21875;
@@ -1790,18 +1801,25 @@ function updateGoal(secs) {
   const p3 = (currentSplits.cum[22] - currentSplits.cum[17]) / 5;
   const p4 = (currentSplits.cum[27] - currentSplits.cum[22]) / 4.21875;
 
-  $('#phase-grid').innerHTML = [
+  const phases = [
     ['Miles 1–8', 'Ojai Valley', p1, 'Settle into the early climb and the rolling Ojai loop.'],
     ['Miles 9–17', 'Valley descent', p2, 'Transition from town to the downhill trail.'],
     ['Miles 18–22', 'Hold Your Form', p3, 'Keep taking gels on schedule as your legs tire.'],
     ['Miles 23–26.2', 'Into Ventura', p4, 'Follow the trail into downtown Ventura.']
-  ].map(([m,n,p,nt]) => `
+  ];
+  const grid = $('#phase-grid');
+  if (!grid.childElementCount) grid.innerHTML = phases.map(([m,n,p,nt]) => `
     <div class="phase-card">
       <div class="phase-mi">${m}</div>
       <div class="phase-nm">${n}</div>
       <div class="phase-p num">${fmtPace(p)}/mi</div>
       <div class="phase-nt">${nt}</div>
     </div>`).join('');
+  else phases.forEach((phase,i)=>{
+    const pace=grid.children[i].querySelector('.phase-p');
+    const text=fmtPace(phase[2])+'/mi';
+    if (pace.textContent!==text) pace.textContent=text;
+  });
 
   const cps = [
     ['5 km (3.1 mi)', Math.round(currentSplits.cum[3] + (currentSplits.cum[4]-currentSplits.cum[3])*0.107)],
@@ -1811,12 +1829,21 @@ function updateGoal(secs) {
     ['Mile 20', currentSplits.cum[20]],
     ['Finish (26.2 mi)', currentSplits.cum[27]]
   ];
-  $('#cp-grid').innerHTML = cps.map(([k,t], idx) => `
+  const checkpoints = $('#cp-grid');
+  if (!checkpoints.childElementCount) checkpoints.innerHTML = cps.map(([k,t], idx) => `
     <div class="cp-card">
       <div class="cp-k">${k}</div>
       <div class="cp-t num" ${idx===5?'style="color:var(--ok)"':''}>${fmtTime(t)}</div>
       <div class="cp-s num">${idx===5 ? `Exact target · ${fmtPace(avg)}/mi` : 'Cumulative split'}</div>
     </div>`).join('');
+  else {
+    cps.forEach(([,time],i)=>{
+      const display=checkpoints.children[i].querySelector('.cp-t');
+      if (display.textContent!==fmtTime(time)) display.textContent=fmtTime(time);
+    });
+    checkpoints.lastElementChild.querySelector('.cp-s').textContent='Exact target · '+fmtPace(avg)+'/mi';
+  }
+  $('#goal-slider').setAttribute('aria-valuetext',fmtTime(secs));
 }
 
 function renderVentura() {
@@ -1833,7 +1860,7 @@ function renderVentura() {
   syncGoal();
   window.addEventListener('pageshow', syncGoal);
   window.addEventListener('storage', e=>{ if(e.key==='venturaGoal') syncGoal() });
-  slider.addEventListener('input', () => updateGoal(Number(slider.value)));
+  dashboardUI.range(slider,updateGoal);
 
   drawElevation();
 }

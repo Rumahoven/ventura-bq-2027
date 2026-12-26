@@ -6,7 +6,8 @@ window.pulseHistory = function(el,D,patterns) {
     const s=Math.round(minutes*60);
     return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   };
-  const date = d=>new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  const dayFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
+  const date=d=>dayFormat.format(new Date(d));
   const safe = str=>String(str).replaceAll('&','&amp;').replaceAll('<','&lt;');
   const avg = values => {
     const valid = values.filter(Number.isFinite);
@@ -32,55 +33,52 @@ window.pulseHistory = function(el,D,patterns) {
   const length = 1+Math.ceil(((last-new Date(start))/86400000-(last.getUTCDay()+6)%7)/7);
   let period = Math.min(12,length);
   const ranges = [...new Set([4,8,12,length].filter(n=>n<=length))];
-  el.innerHTML = `<style>
-  .ph{font-size:13px;font-variant-numeric:tabular-nums;color:var(--slate);line-height:1.55;container-type:inline-size}
-  .ph summary{list-style:none;display:flex;align-items:center;gap:10px;color:var(--pearl);font-weight:600;cursor:pointer;letter-spacing:-.02em}
-  .ph summary::-webkit-details-marker{display:none}
-  .ph summary::after{content:'';width:7px;height:7px;border-right:1.5px solid var(--slate);border-bottom:1.5px solid var(--slate);margin:0 5px 4px auto;transform:rotate(45deg)}
-  .ph summary[aria-expanded=true]::after{transform:translateY(4px) rotate(225deg)}
-  .ph>details>summary{font-size:17px}
-  .ph summary svg{width:20px;color:var(--accent)}
-  .ph-toolbar{margin:21px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .ph select,.ph-range{background:#171b22;color:var(--pearl);font:inherit;border:1px solid var(--rail);border-radius:10px;padding:0 10px;height:40px}
-  .ph-range{display:flex;align-items:center;gap:3px;padding:3px}
-  .ph-range button{border:none;background:transparent;cursor:pointer;font:inherit;padding:0 11px;height:100%;font-size:12px;font-weight:500;color:var(--slate);border-radius:7px}
-  .ph-range button[aria-pressed=true]{background:#25344a;color:var(--accent)}
-  .ph-scrub{touch-action:pan-y pinch-zoom;padding:19px 20px 32px 52px;cursor:crosshair;user-select:none}
-  .ph-plot{position:relative;height:165px;pointer-events:none}
-  .ph-plot svg{position:absolute;inset:0;height:100%;width:100%;overflow:visible}
-  .ph-line{position:absolute;left:0;right:0;border-top:1px solid var(--rail)}
-  .ph-line span,.ph-date{position:absolute;font-size:11px;white-space:nowrap}
-  .ph-line span{right:calc(100% + 10px);transform:translateY(-50%)}
-  .ph-date{top:calc(100% + 9px);transform:translateX(-50%)}
-  .ph-dot{position:absolute;background:var(--series);height:5px;width:5px;border-radius:50%;transform:translate(-50%,-50%)}
-  .ph-dot.ph-active{height:9px;width:9px;box-shadow:0 0 0 5px color-mix(in srgb,var(--series) 18%,transparent)}
-  .ph-cursor{position:absolute;top:0;bottom:0;border-left:1px dashed color-mix(in srgb,var(--series) 38%,transparent)}
-  .ph strong{font-weight:600;color:var(--pearl)}
-  .ph-read strong{color:var(--series);font-size:19px;letter-spacing:-.035em;margin-right:8px}
-  .ph-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:12px;margin:14px 0 20px}
-  .ph-stat strong{display:block;font-size:18px;letter-spacing:-.025em}
-  .ph-body details{border-top:1px solid var(--rail);padding:13px 0}
-  .ph-body details:last-child{padding-bottom:0}
-  .ph-body summary{font-size:14px}
-  .ph-body p{font-size:12px;margin-top:10px}
-  .ph table{width:100%;border-collapse:collapse;font:inherit;margin:12px 0}
-  .ph th,.ph td{text-align:right;padding:7px 5px;border-bottom:1px solid var(--rail);font-weight:400}
-  .ph th:first-child,.ph td:first-child{text-align:left;padding-left:0}
-  .ph td{color:var(--pearl)}
-  .ph-columns{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-  .ph-scroll{container-type:inline-size}
-  @container(max-width:540px){
-    .ph-toolbar>*{width:100%}.ph-range button{flex:1;padding:0 4px}
-    .ph-columns{display:block}.ph table{font-size:12px}
-    .ph-scrub{padding-left:40px}.ph-line span,.ph-date{font-size:10px}
-  }
-  </style><div class="ph"><details><summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg>Training history</summary>
-  <div class="ph-toolbar"><select aria-label="Weekly metric">${metrics.map(([title])=>`<option>${title}</option>`).join('')}</select>
-  <div class="ph-range" role="group" aria-label="History period">${ranges.map(n=>`<button type="button" data-weeks="${n}">${n===length?'All':n+' wk'}</button>`).join('')}</div></div>
-  <div class="ph-chart"></div><div class="ph-body"></div></details></div>`;
   const get = selector=>el.querySelector(selector);
+  const glyph = path=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const sections=[
+    ['compare','Weekly comparison','M4 20v-8m5 8V4m5 16V9m5 11V6'],
+    ['mix','Distance and heart rate','M2 12h5l3-8 4 16 3-8h5'],
+    ['best','Best efforts','M10 2h4m-2 0v3m6 2 2-2M12 14l3-4M4 14a8 8 0 1 0 16 0 8 8 0 1 0-16 0'],
+    ['sessions','Speed workouts and long runs','M5 22V3c5 4 9-3 15 1v11c-6-4-10 3-15-1']
+  ];
+
+  // Keep every control and disclosure in the DOM across range changes. Only
+  // the figures and the relevant visualisations are replaced.
+  el.innerHTML=`<div class="ph"><details>
+    <summary aria-expanded="false">Training history<span class="ph-dates"></span></summary>
+    <div class="ph-controls">
+    <div class="ph-range" role="group" aria-label="History period" style="--count:${ranges.length}">
+      ${ranges.map(n=>`<button type="button" data-weeks="${n}" aria-pressed="${n===period}" aria-label="${n===length?'All '+n+' weeks':n+' weeks'}">${n===length?'All':n+' weeks'}</button>`).join('')}
+    </div>
+    <div class="ph-header">
+      <div class="ph-read"></div>
+      <label class="ph-choice"><span></span>${glyph('m6 9 6 6 6-6')}
+        <select aria-label="Weekly metric">${metrics.map(([title,key])=>`<option value="${key}">${title}</option>`).join('')}</select>
+      </label>
+    </div>
+    </div>
+    <div class="ph-chart"></div>
+    <div class="ph-total"><div class="ph-period"></div><div class="ph-stat"></div></div>
+    <div class="ph-body">${sections.map(([id,title,path])=>`
+      <details data-part="${id}">
+        <summary aria-expanded="false">${glyph(path)}<span>${title}</span></summary>
+        <div class="ph-detail"></div>
+      </details>`).join('')}
+    </div>
+  </details></div>`;
+  const weekdays = (last.getUTCDay()+6)%7 + 1;
+  const weekday = last.toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'});
+  const periodText = (start,end)=>{
+    const from=new Date(start),to=new Date(end);
+    const sameYear=from.getUTCFullYear()===to.getUTCFullYear();
+    if (!sameYear) return date(start)+', '+from.getUTCFullYear()+' – '+date(end)+', '+to.getUTCFullYear();
+    return from.getUTCMonth()===to.getUTCMonth() ? date(start)+'–'+to.getUTCDate() : date(start)+' – '+date(end);
+  };
+  const monthLabel = new Intl.DateTimeFormat('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+  let selectedRange;
+  let matchDays=false;
   let history;
-  function build(n) {
+  function build(n,days=7) {
     const day = 86400000;
     const asOf = new Date(D.asof);
     const monday = +asOf - (asOf.getUTCDay() + 6) % 7 * day;
@@ -94,10 +92,8 @@ window.pulseHistory = function(el,D,patterns) {
     return Array.from({length: n}, (_, i) => {
       const first = monday - (n - 1 - i) * 7 * day;
       const start = iso(first);
-      const end = iso(Math.min(first + 6 * day, +asOf));
-      const label = new Date(first).toLocaleDateString('en-US', {
-        month: 'short', day: 'numeric', timeZone: 'UTC'
-      });
+      const end = iso(Math.min(first + (days-1)*day, +asOf));
+      const label = date(first);
       const within = date => start <= date && date <= end;
       const nights = D.sleep.filter(s => within(s.date));
       // Never substitute the build's simulated rows for a COROS observation.
@@ -124,6 +120,8 @@ window.pulseHistory = function(el,D,patterns) {
       const tracked = runs.filter(r => r.hr > 0 && r.minutes > 0);
       return {
         start, end, label, runs, count: runs.length, miles, minutes,
+        ...Object.fromEntries(types.map(t=>[t,distance(runs,t)])),
+        ...Object.fromEntries(bands.map((v,i)=>['band'+i,bands.some(Boolean)?v:null])),
         gain: runs.every(r => r.gain != null) ? sum(runs, r => r.gain) : null,
         longest: runs.length ? Math.max(...runs.map(r => r.miles)) : null,
         pace: miles && minutes ? minutes / miles : null,
@@ -150,16 +148,21 @@ window.pulseHistory = function(el,D,patterns) {
     const series = key.startsWith('band') || ['hr','heart','low'].includes(key) ? 'heart'
       : ['sleep','score'].includes(key) ? 'sleep' : key === 'hrv' ? 'variability'
       : key === 'pace' ? 'pace' : 'mileage';
-    container.style.setProperty('--series','var(--'+series+')');
+    el.style.setProperty('--series','var(--'+series+')');
+    get('.ph-choice span').textContent=title;
     if(!valid.length) {
-      container.textContent = 'No '+title.toLowerCase()+' recorded in this period.';
+      get('.ph-read').textContent='—';
+      container.innerHTML='<div class="ph-empty">No '+title.toLowerCase()+' recorded in this period.</div>';
       return;
     }
     const low = Math.min(...valid), high = Math.max(...valid);
     const reverse = key==='pace';
-    const step = reverse ? Math.max(.25,Math.ceil(high-low)/4) : Math.max(1,Math.ceil((high-low)/4));
-    const base = Math.max(0,Math.min(low,Math.floor((low+high)/2-2*step)));
-    const top = Math.max(base+step*4,high);
+    const isTime = key==='minutes'||key==='sleep';
+    const steps = reverse ? [1/6,.25,.5,1,2,5,10,15] : isTime ?
+      [5,10,15,30,45,60,90,120,150,180,240,300] : [1,2,3,4,5,10,15,20,25,30,40,50,75,100,150,200,250,300,400,500,750,1000,1500,2000];
+    const step = steps.find(s=>Math.ceil(high/s)-Math.floor(low/s)<=4) || Math.ceil(high/3) || 1;
+    const base = Math.max(0,Math.max(Math.ceil(high/step)-4,Math.round((low+high)/step/2)-2)*step);
+    const top = base+step*4;
     const y = v=>100*(reverse?v-base:top-v)/(top-base);
     const x = i=>period===1?50:100*i/(period-1);
     // Separate paths across missing weeks. Horizontal control handles
@@ -173,9 +176,9 @@ window.pulseHistory = function(el,D,patterns) {
       areas+=d.startsWith('M')?`M${x(i)} 100 L${d.slice(1)}`:d;
       if(!Number.isFinite(points[i+1])) areas+=`L${x(i)} 100Z`;
     });
-    const tick = v=>reverse?pace(v):key==="sleep"?Math.floor(v/60)+":"+String(Math.round(v)%60).padStart(2,"0"):+mi(v);
+    const tick = v=>reverse?pace(v):isTime?hours(v):rounded(v);
     const labels = new Set([0,Math.round((period-1)/3),Math.round((period-1)*2/3),period-1]);
-    container.innerHTML=`<div class="ph-read"></div>
+    container.innerHTML=`
       <div class="ph-scrub" role="slider" tabindex="0" aria-label="${title} by week" aria-valuemin="1" aria-valuemax="${period}">
       <div class="ph-plot">
         ${[0,1,2,3,4].map(i=>`<div class="ph-line" style="top:${25*i}%"><span>${tick(base+(reverse?i:4-i)*(top-base)/4)}</span></div>`).join('')}
@@ -188,18 +191,27 @@ window.pulseHistory = function(el,D,patterns) {
         ${[...labels].map(i=>`<span class="ph-date" style="left:${x(i)}%">${weeks[i].label}</span>`).join('')}
       </div></div>`;
     const slider=get('.ph-scrub'), plot=get('.ph-plot'), read=get('.ph-read');
+    const cursor=plot.querySelector('.ph-cursor');
+    const dots=[];
+    plot.querySelectorAll('.ph-dot').forEach(dot=>{dots[Number(dot.dataset.i)]=dot;});
+    const amount=document.createElement('strong'), label=document.createElement('span');
+    read.replaceChildren(amount,' ',label);
     let index;
     function select(i){
       const next=Math.max(0,Math.min(period-1,i));
       if (next===index) return;
+      dots[index]?.classList.remove('ph-active');
       index=next;
       const w=weeks[index];
-      const detail=w.label+' – '+date(w.end)+(key.startsWith('band')?' · estimated':key.toLowerCase().includes('load') && w.loadDate?' · reading '+date(w.loadDate):'');
-      read.innerHTML=`<strong>${format(metric,points[index])}</strong> ${detail}`;
+      const note=key.startsWith('band')?' · est.':key.toLowerCase().includes('load') && w.loadDate?' · '+date(w.loadDate):'';
+      const dates=periodText(w.start,w.end);
+      const value=format(metric,points[index]);
+      amount.textContent=value;
+      label.textContent=dates+note;
       slider.setAttribute('aria-valuenow',index+1);
       slider.setAttribute('aria-valuetext',read.textContent);
-      get('.ph-cursor').style.left=x(index)+'%';
-      plot.querySelectorAll('.ph-dot').forEach(dot=>dot.classList.toggle('ph-active',Number(dot.dataset.i)===index));
+      cursor.style.left=x(index)+'%';
+      dots[index]?.classList.add('ph-active');
     }
     dashboardUI.inspect(slider,e=>{
       const box=plot.getBoundingClientRect();
@@ -209,17 +221,84 @@ window.pulseHistory = function(el,D,patterns) {
       const keys={ArrowRight:index+1,ArrowUp:index+1,ArrowLeft:index-1,ArrowDown:index-1,Home:0,End:period-1};
       if(Object.hasOwn(keys,e.key)){e.preventDefault();select(keys[e.key]);}
     };
-    select(period-1);
+    select(points.findLastIndex(Number.isFinite));
   }
-  function show(n){
-    period=n;
-    el.querySelectorAll('[data-weeks]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.weeks)===period));
-    chart();
-    const weeks=history.slice(-n), runs=weeks.flatMap(w=>w.runs);
-    const splits=runs.flatMap(r=>r.splits);
-    const cadence=splits.filter(s=>s[4]>0);
-    const spm=sum(cadence,s=>s[4]*s[0]*s[1])/sum(cadence,s=>s[0]*s[1]);
-    const quality=runs.filter(r=>r.type==='quality'||r.type==='long').reverse();
+  const hours = min=>Math.floor(Math.round(min)/60)+':'+String(Math.round(min)%60).padStart(2,'0');
+  const finishTime = seconds=>seconds>=3599.5 ? Math.floor(Math.round(seconds)/3600)+':'+
+    String(Math.floor(Math.round(seconds)%3600/60)).padStart(2,'0')+':'+String(Math.round(seconds)%60).padStart(2,'0') : pace(seconds/60);
+
+  // These groups keep the units of the comparison visible even on narrow
+  // screens. Time is h:mm, pace is m:ss/mi and changes in pace use seconds.
+  const categories = [
+    ['Running', [['miles','Miles'],['minutes','Time (h:mm)'],['count','Runs'],['longest','Longest (mi)'],['pace','Pace /mi'],['hr','Avg bpm'],['gain','Climb (ft)']]],
+    ['Mileage by run type', [['easy','Easy'],['long','Long'],['quality','Speed']]],
+    ['Estimated minutes by heart rate',bands.map((band,i)=>['band'+i,band+' bpm'])],
+    ['Training load',[['load','7 days'],['longLoad','6 weeks']]],
+    ['Sleep and recovery',[['sleep','Hours (h:mm)'],['score','Score /100'],['heart','Asleep (bpm)'],['low','Lowest bpm'],['hrv','HRV (ms)']]]
+  ];
+  const tableHead = heads=>`<thead><tr>${heads.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead>`;
+  function compareValue(key,n,change=false) {
+    if (!Number.isFinite(n)) return '—';
+    if (key==='pace') return change ? rounded(n*60)+'s' : pace(n);
+    if (key==='minutes'||key==='sleep') return hours(n);
+    if (key==='count' && Number.isInteger(n)) return n;
+    if (['hr','gain','score','heart','low','hrv','load','longLoad'].includes(key)) return rounded(n);
+    return mi(n);
+  }
+  function comparison() {
+    const prior=Math.min(3,length-1);
+    const weeks=matchDays?build(prior+1,weekdays):history.slice(-prior-1);
+    const latest=weeks.at(-1);
+    const previous=weeks.slice(0,-1);
+    const rows=categories.map(([heading,items])=>`<tbody><tr class="ph-group"><th colspan="4" scope="rowgroup">${heading}</th></tr>${
+      items.map(([key,label])=>{
+        const value=latest[key], mean=avg(previous.map(w=>w[key]));
+        const factor=key==='pace'?60:key==='minutes'||key==='sleep'||['hr','gain','score','heart','low','hrv','load','longLoad'].includes(key)?1:10;
+        // Subtract at display precision so displayed changes agree with the two values.
+        const delta=value==null||mean==null?null:(Math.round(value*factor)-Math.round(mean*factor))/factor;
+        const difference=delta==null?'—':delta===0?'0':(delta<0?'−':'+')+compareValue(key,Math.abs(delta),true);
+        return `<tr data-metric="${key}"><th scope="row">${label}</th><td>${compareValue(key,value)}</td><td>${compareValue(key,mean)}</td><td>${difference}</td></tr>`;
+      }).join('')}</tbody>`).join('');
+    const through=weekdays===1?'Monday':'Mon–'+weekday;
+    const weekText=prior===1?'week':'weeks';
+    const description=matchDays ? `${through} compared with the same days in the prior ${prior} ${weekText}.` :
+      `Through ${date(D.asof)} compared with the prior ${prior} full ${weekText}.`;
+    return `<div class="ph-explain"><p>${description}</p>
+      ${weekdays<7 && prior ? `<button type="button" class="ph-match" aria-label="Compare the same days of the week" aria-pressed="${matchDays}"><i></i>Same days</button>`:''}</div>
+      <div class="ph-pane ph-compare-wrap" role="region" tabindex="0" aria-label="Weekly comparisons, scroll for all metrics">
+        <table class="ph-comparison" aria-label="This week and previous weeks">
+          ${tableHead(['Metric','This week','Prior avg','Change'])}${rows}
+        </table>
+      </div>
+      <p class="ph-note">Averages use recorded values only. A negative change in pace means faster running.</p>`;
+  }
+
+  function runMix({months,weeks,runs,miles}) {
+    const series=(title,labels,values,tones,unit)=>{
+      const total=sum(values,v=>v);
+      if (!total) return `<section><h4>${title}</h4><p class="ph-note">No recorded data for this period.</p></section>`;
+      const paint=blend(values,tones,total*.023);
+      // Largest remainder keeps the displayed shares at exactly 100%.
+      const shares=values.map(v=>100*v/total);
+      const tenths=shares.map(v=>Math.floor(v*10));
+      const order=shares.map((v,i)=>[i,v*10-tenths[i]]).sort((a,b)=>b[1]-a[1]);
+      for (const [i] of order.slice(0,1000-sum(tenths,x=>x))) tenths[i]++;
+      return `<section><h4>${title}</h4>
+        <div class="ph-stripe" aria-hidden="true" style="background:linear-gradient(to right,${paint})"></div>
+        ${labels.map((label,i)=>`<div class="ph-fact"><span><i style="background:${tones[i]}"></i>${label}</span>
+          <b>${mi(values[i])} ${unit}</b><span>${tenths[i]/10}%</span></div>`).join('')}</section>`;
+    };
+    const byMonth=months.map(m=>sum(runs.filter(r=>r.date.startsWith(m)),r=>r.miles));
+    const largest=Math.max(...byMonth,1);
+    return `<div class="ph-mix">
+      ${series('Miles by run type',names[1],types.map(t=>distance(runs,t)),palettes[1],'mi')}
+      ${series('Time by heart rate',bands.map(b=>b+' bpm'),bands.map((_,i)=>sum(weeks,w=>w.zones?.[i]||0)),palettes[2],'min')}
+      <section><h4>Miles by month</h4>${months.map((m,i)=>`
+        <div class="ph-month"><span>${monthLabel.format(new Date(m+'-01'))}</span>
+        <div aria-hidden="true"><i style="width:${100*byMonth[i]/largest}%"></i></div><b>${mi(byMonth[i])}</b></div>`).join('')}</section>
+      </div><p class="ph-note">Only dates in this range count. Runs of 13 miles or more count as long. Shorter speed workouts are identified by name. Heart rate time is estimated from each lap’s average.</p>`;
+  }
+  function bestEfforts({runs}) {
     // With constant pace within each lap, a fastest interval starts or
     // ends on a lap boundary. Ignore sessions with incomplete lap coverage.
     const tracks=runs.map(r=>{
@@ -252,54 +331,90 @@ window.pulseHistory = function(el,D,patterns) {
           }
         }
       }
-      return ['Best '+(km>20?'half marathon':km+'K')+' · est.',when?pace(fastest/60/d):null,'/mi',when?pace(fastest/60)+' · '+date(when):'No complete splits'];
+      const time=when?finishTime(fastest):'—';
+      const split=when?pace(fastest/60/d):'—';
+      return `<tr><th scope="row">${km>20?'Half marathon':km+'K'}</th><td>${time}</td><td>${split}</td><td>${when?date(when):'—'}</td></tr>`;
     });
+    return `<table class="ph-best" aria-label="Best estimated efforts">
+      ${tableHead(['Distance','Time','Pace /mi','Date'])}<tbody>${efforts.join('')}</tbody></table>
+      <p class="ph-note">Fastest continuous stretches in this range, estimated from lap pace. Runs with incomplete splits are excluded.</p>`;
+  }
+
+  function sessionList({quality}) {
+    if (!quality.length) return '<p class="ph-note">No speed workouts or long runs in this period.</p>';
+    return `<div class="ph-pane ph-log-wrap" role="region" tabindex="0" aria-label="Speed workouts and long runs">
+      <table class="ph-log" aria-label="Session details">
+      ${tableHead(['Workout','Miles','Pace /mi','Avg bpm'])}
+      <tbody>${quality.map(r=>{
+        const peak=Math.max(0,...r.splits.map(s=>s[3]||0));
+        const type=r.type==='long'?'Long':'Speed';
+        return `<tr><th scope="row"><b class="ph-${r.type}">${date(r.date)} · ${type}</b><small>${safe(r.name)}</small></th>
+          <td>${r.miles.toFixed(2)}<small>${r.gain==null?'—':r.gain+' ft'}</small></td>
+          <td>${pace(r.pace)}</td>
+          <td>${r.hr??'—'}<small>${peak?'Max '+peak:'—'}</small></td></tr>`;
+      }).join('')}</tbody></table></div>
+      <p class="ph-note">Feet show total climb. Max is the highest heart rate recorded in a lap.</p>`;
+  }
+
+  const panels={compare:comparison,mix:runMix,best:bestEfforts,sessions:sessionList};
+  const rangeCache=new Map();
+  function range(n) {
+    if (rangeCache.has(n)) return rangeCache.get(n);
+    const weeks=history.slice(-n), runs=weeks.flatMap(w=>w.runs);
+    const cadence=runs.flatMap(r=>r.splits).filter(s=>s[4]>0);
+    const spm=sum(cadence,s=>s[4]*s[0]*s[1])/sum(cadence,s=>s[0]*s[1]);
+    const quality=runs.filter(r=>r.type==='quality'||r.type==='long').reverse();
     const miles=sum(runs,r=>r.miles);
-    const row = cells=>'<tr>'+cells.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
-    const table = (headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table>';
-    const thisWeek = weeks.at(-1);
-    const previous = weeks.slice(-4,-1);
-    const gain = runs.filter(r=>r.gain!=null);
-    const stats = [
+    const gain=runs.filter(r=>r.gain!=null);
+    const months=[...new Set(runs.map(r=>r.date.slice(0,7)))];
+    const stats=[
       ['Distance',mi(miles)+' mi'],['Time running',duration(sum(weeks,w=>w.minutes))],['Runs',runs.length],
       ['Total climb',gain.length?rounded(sum(gain,r=>r.gain))+' ft':'—'],
-      ['Steps per minute',spm?Math.round(spm):'—'],['Speed workouts',runs.filter(r=>r.type==='quality').length]
+      ['Steps per min',spm?Math.round(spm):'—'],['Speed runs',runs.filter(r=>r.type==='quality').length]
     ];
-    const months = [...new Set(runs.map(r=>r.date.slice(0,7)))];
-    const expanded=[...el.querySelectorAll('.ph-body summary')].map(s=>s.getAttribute('aria-expanded')==='true');
-    get('.ph-body').innerHTML=`
-      <p>${date(weeks[0].start)} – ${date(D.asof)} · ${period} weeks including this week</p>
-      <div class="ph-stat">${stats.map(([name,value])=>`<div>${name}<strong>${value}</strong></div>`).join('')}</div>
-      <details><summary>Weekly comparison</summary>
-      <p>This week through ${date(D.asof)} compared with the previous three weeks. Averages use weeks with recorded values.</p>
-      ${table(['Metric','This week','Prior avg'],metrics.map(m=>[m[0],format(m,thisWeek[m[1]]),format(m,avg(previous.map(w=>w[m[1]])))]))}
-      </details>
-      <details><summary>Distance and heart rate</summary><div class="ph-columns">
-      <div>${table(['Run type','Miles','Share'],types.map(type=>{
-        const value=distance(runs,type);
-        return [type==='quality'?'Speed':type[0].toUpperCase()+type.slice(1),mi(value),miles?Math.round(value/miles*100)+'%':'—'];
-      }))}
-      <p>Runs of 13 miles or more count as long. Workout names identify speed workouts among shorter runs. The rest count as easy.</p>
-      ${table(['Month','Miles in range'],months.map(m=>[new Date(m+'-01').toLocaleDateString('en-US',{month:'short',year:'numeric',timeZone:'UTC'}),mi(sum(runs.filter(r=>r.date.startsWith(m)),r=>r.miles))]))}</div>
-      <div>${table(['Heart rate (bpm)','Est. minutes'],bands.map((band,i)=>[band,weeks.some(w=>w.zones)?mi(sum(weeks,w=>w.zones?.[i]||0)):'—']))}
-      <p>Each split counts toward the band for its average heart rate. Missing heart rate readings are excluded.</p></div></div></details>
-      <details><summary>Best efforts</summary>
-      ${table(['Distance','Pace /mi','Time · date'],efforts.map(([name,value,,note])=>[name.replace('Best ','').replace(' · est.',''),value||'—',note]))}
-      <p>We assume a steady pace within each recorded lap and look for the fastest continuous stretch. We skip runs if lap totals differ from the run by more than 2% in distance or 3% in time.</p></details>
-      <details><summary>Speed workouts and long runs</summary>
-      ${quality.length?`<div class="ph-scroll" role="region" aria-label="Session details">${table(['Date','Session','Miles','Pace /mi','Avg bpm','Peak bpm','Gain (ft)'],quality.map(r=>[date(r.date),safe(r.name),r.miles.toFixed(2),pace(r.pace),r.hr??'—',Math.max(0,...r.splits.map(s=>s[3]||0))||'—',r.gain??'—']))}</div><p>Peak heart rate is the highest recorded split maximum.</p>`:'<p>No sessions in this period.</p>'}</details>`;
-    el.querySelectorAll('.ph-body details').forEach((details,i)=>{
-      if (!expanded[i]) return;
-      details.open=true;
-      details.querySelector('summary').setAttribute('aria-expanded','true');
-    });
-    labelTables(el);
+    const data={weeks,runs,quality,miles,months,stats,content:{}};
+    rangeCache.set(n,data);
+    return data;
+  }
+
+  // Long tables are built only on demand. The scrollable pane itself stays
+  // mounted, preserving its focus and scroll offset when switching ranges.
+  function updateDetails(details,force=false) {
+    const key=details.dataset.part;
+    const host=details.querySelector('.ph-detail');
+    const version=key==='compare'?String(matchDays):String(period);
+    if (!force && host.dataset.version===version) return;
+    const html=key==='compare'?comparison():(selectedRange.content[key]??=panels[key](selectedRange));
+    const pane=host.querySelector('.ph-pane');
+    const offset=pane?.scrollTop || 0;
+    if (pane) {
+      const temp=document.createElement('template');
+      temp.innerHTML=html;
+      const table=temp.content.querySelector('table');
+      if (table) pane.querySelector('table').replaceChildren(...table.childNodes);
+      else host.replaceChildren(temp.content);
+      if (key==='compare' && table) {
+        host.querySelector('.ph-explain p').textContent=temp.content.querySelector('.ph-explain p').textContent;
+        host.querySelector('.ph-match')?.setAttribute('aria-pressed',String(matchDays));
+      }
+      pane.scrollTop=offset;
+    } else host.innerHTML=html;
+    host.dataset.version=version;
+  }
+
+  function show(n) {
+    period=n;
+    selectedRange=range(n);
+    const {weeks,stats}=selectedRange;
+    get('.ph-range').style.setProperty('--index',ranges.indexOf(n));
+    el.querySelectorAll('[data-weeks]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.weeks)===period));
+    chart();
+    get('.ph-period').innerHTML=`<b>${periodText(weeks[0].start,D.asof)}</b><span>${n} weeks including this week</span>`;
+    get('.ph-stat').innerHTML=stats.map(([name,value])=>`<div>${name}<strong>${value}</strong></div>`).join('');
+    el.querySelectorAll('.ph-body details[open]').forEach(d=>updateDetails(d));
   }
   history=build(length);
-  for(const week of history) {
-    types.forEach(type=>week[type]=distance(week.runs,type));
-    bands.forEach((_,i)=>week['band'+i]=week.zones?.[i]??null);
-  }
+  get('.ph-dates').textContent=length+' weeks total';
   // The weekly charts all read the same selected week. Mark the trailing
   // partial week so that it isn't mistaken for a drop in training.
   const sample=history.slice(-26);
@@ -313,8 +428,8 @@ window.pulseHistory = function(el,D,patterns) {
     ['#54dec2','#69afff','#e0b0ff'],
     ['#72bcff','#50debd','#cded77','#ffdc72','#ff879f']
   ];
-  function column(w,keys,series,ceiling) {
-    const parts=keys.map((k,i)=>({value:w[k],tone:palettes[series][i]})).filter(p=>p.value>0);
+  function blend(values,tones,softness) {
+    const parts=values.map((value,i)=>({value,tone:tones[i]})).filter(p=>p.value>0);
     const total=sum(parts,p=>p.value);
     if(!total) return '';
     const percent=v=>(100*v/total).toFixed(4)+'%';
@@ -323,12 +438,19 @@ window.pulseHistory = function(el,D,patterns) {
     for(let k=1;k<parts.length;k++){
       const before=parts[k-1],after=parts[k];
       edge+=before.value;
-      const half=Math.min(ceiling*.048,before.value*.36,after.value*.36);
+      const half=Math.min(softness,before.value*.36,after.value*.36);
       stops.push(before.tone+' '+percent(edge-half),after.tone+' '+percent(edge+half));
     }
     stops.push(parts.at(-1).tone+' 100%');
-    const paint=series===0?'linear-gradient(to top,#4283ed,#64aeff 58%,#8bd6ff)':'linear-gradient(to top,'+stops.join(',')+')';
-    return `<i class="column" style="height:${100*total/ceiling}%;background-image:${paint};--peak:${parts.at(-1).tone}"></i>`;
+    return stops.join(',');
+  }
+  function column(w,keys,series,ceiling) {
+    const values=keys.map(k=>w[k]);
+    const total=sum(values,v=>v||0);
+    if(!total) return '';
+    const stops=blend(values,palettes[series],ceiling*.048);
+    const paint=series===0?'linear-gradient(to top,#4283ed,#64aeff 58%,#8bd6ff)':'linear-gradient(to top,'+stops+')';
+    return `<i class="column" style="height:${100*total/ceiling}%;background-image:${paint};--peak:${palettes[series][values.findLastIndex(v=>v>0)]}"></i>`;
   }
   const totals = groups.map(keys=>sample.map(w=>sum(keys,k=>w[k]||0)));
   patterns.innerHTML=`<div class="patterns-head"><h2>Last ${sample.length} weeks</h2>
@@ -343,7 +465,7 @@ window.pulseHistory = function(el,D,patterns) {
       <h3>${captions[j]}</h3>
       <div class="bars"><div class="bar-scale" aria-hidden="true"><span>${ceiling}</span><span>${ceiling/2}</span><span>0</span></div>${sample.map((w,i)=>{
         const tip=names[j].map((n,k)=>n+' '+(w[keys[k]]==null?'—':mi(w[keys[k]]))+(j===2?' min':' mi')).join(', ');
-        return `<button aria-label="${w.label} · ${tip}" data-week="${i}">${column(w,keys,j,ceiling)}</button>`;
+        return `<button aria-label="${w.label} · ${tip}" data-week="${i}" tabindex="-1" aria-pressed="false">${column(w,keys,j,ceiling)}</button>`;
       }).join('')}</div>
       <div class="bar-dates"><span>${sample[0].label}</span><span>${sample[Math.floor(sample.length/2)].label}</span><span>${sample.at(-1).label}</span></div>
       <div class="bar-key"></div>
@@ -351,47 +473,59 @@ window.pulseHistory = function(el,D,patterns) {
   }).join('')}</div><p class="bar-foot">Heart rate minutes are estimates based on each lap’s average. Runs of 13 miles or more count as long.</p>`;
   let selected=-1;
   const picker=patterns.querySelector('.bar-switch');
+  const plots=Array.from(patterns.querySelectorAll('.bars'),plot=>dashboardUI.series(plot,inspect));
+  const legends=Array.from(patterns.querySelectorAll('.bar-key'));
+  const amounts=legends.map((key,j)=>{
+    key.innerHTML=j===0?'<b></b>':groups[j].map((k,p)=>
+      `<span><i style="background:${palettes[j][p]}"></i>${names[j][p]}${j===2?' bpm':''} <b></b></span>`).join('');
+    return key.querySelectorAll('b');
+  });
+  const totalText=document.createTextNode('');
+  legends[0].append(totalText);
   picker.firstElementChild.onclick=()=>inspect(selected-1);
   picker.lastElementChild.onclick=()=>inspect(selected+1);
   function inspect(index){
     if(index===selected || index<0 || index>=sample.length) return;
+    for (const buttons of plots) {
+      if (selected>=0) {
+        buttons[selected].setAttribute('aria-pressed','false');
+        buttons[selected].tabIndex=-1;
+      }
+      buttons[index].setAttribute('aria-pressed','true');
+      buttons[index].tabIndex=0;
+    }
     selected=index;
     const w=sample[index];
     picker.firstElementChild.disabled=index===0;
     picker.lastElementChild.disabled=index===sample.length-1;
     picker.querySelector('span').textContent=w.label+' – '+date(w.end)+(new Date(w.end).getUTCDay()===0?'':' · partial');
-    patterns.querySelectorAll('[data-week]').forEach(b=>{
-      const active=Number(b.dataset.week)===index;
-      b.setAttribute('aria-pressed',active);
-      b.tabIndex=active?0:-1;
-    });
-    patterns.querySelectorAll('.bar-key').forEach((key,j)=>{
-      key.innerHTML=j===0?`<b>${mi(w.miles)} mi</b> · ${w.count} ${w.count===1?'run':'runs'} · ${duration(w.minutes)}`:
-        j===2 && !w.zones ? 'No recorded heart rates' : groups[j].map((k,p)=>`<span><i style="background:${palettes[j][p]}"></i>${names[j][p]}${j===2?' bpm':''} <b>${j===2?Math.round(w[k])+' min':mi(w[k])}</b></span>`).join('');
-    });
+    amounts[0][0].textContent=mi(w.miles)+' mi';
+    totalText.data=` · ${w.count} ${w.count===1?'run':'runs'} · ${duration(w.minutes)}`;
+    groups[1].forEach((k,i)=>amounts[1][i].textContent=mi(w[k]));
+    groups[2].forEach((k,i)=>amounts[2][i].textContent=w.zones?Math.round(w[k])+' min':'—');
   }
-  patterns.querySelectorAll('[data-week]').forEach(b=>{
-    b.onfocus=b.onclick=()=>inspect(Number(b.dataset.week));
-    b.onpointerenter=e=>{ if(e.pointerType==='mouse') inspect(Number(b.dataset.week)); };
-    b.onkeydown=e=>{
-      const i=Number(b.dataset.week);
-      const keys={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:sample.length-1};
-      if(!Object.hasOwn(keys,e.key)) return;
-      e.preventDefault();
-      b.parentElement.querySelector(`[data-week="${keys[e.key]}"]`)?.focus({preventScroll:true});
-    };
-  });
   inspect(sample.length-1);
   el.addEventListener('click',e=>{
+    if (e.target.closest('.ph-match')) {
+      dashboardUI.preserve(()=>{
+        matchDays=!matchDays;
+        updateDetails(get('[data-part="compare"]'));
+      });
+      return;
+    }
     const summary=e.target.closest('summary');
     if (!summary) return;
     e.preventDefault();
-    if (!get('.ph-body').childElementCount) {
+    if (!selectedRange) {
       dashboardUI.reserve();
       show(period);
     }
+    if (summary.parentElement.dataset.part && !summary.parentElement.open) updateDetails(summary.parentElement);
     dashboardUI.fold(summary);
   });
-  get('select').onchange=chart;
-  el.querySelectorAll('[data-weeks]').forEach(b=>b.onclick=()=>show(Number(b.dataset.weeks)));
+  get('select').onchange=()=>dashboardUI.preserve(chart);
+  el.querySelectorAll('[data-weeks]').forEach(b=>b.onclick=()=>{
+    const next=Number(b.dataset.weeks);
+    if (next!==period) dashboardUI.preserve(()=>show(next));
+  });
 };

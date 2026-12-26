@@ -19,16 +19,28 @@ html,body{max-width:100%;margin:0;overflow-x:clip;overscroll-behavior-x:none;tou
 html{scroll-padding-block:calc(84px + env(safe-area-inset-top)) 96px}
 /* Lock the document root. Keep the body and sticky controls in the same scroll container. */
 html:has(.px-dialog[open]){overflow:hidden;overscroll-behavior:none}
-.fold-clip{display:flow-root;min-width:0}
-.fold-clip.moving{overflow:clip;contain:layout paint}
+.fold-clip,.fold-mask,.fold-content{display:flow-root;min-width:0}
+.fold-clip.moving,.fold-clip.moving>.fold-mask{overflow:clip}
+.fold-clip.moving>.fold-mask{pointer-events:none}
+.fold-clip.moving>.fold-mask>:first-child{pointer-events:auto}
+/* While a row opens, move only the bottom edge of its enclosing card.
+   The glass and the following rows share the reveal's translation. */
+#main :is(.wk-card,#px-history).folding{
+  overflow:clip;background:none;box-shadow:none;isolation:isolate
+}
+.fold-glass{
+  position:absolute;inset:0;pointer-events:none;z-index:-1;
+  border-radius:inherit;background:var(--surface);box-shadow:inset 0 0 0 1px #fff9f910
+}
 #completed-btn[aria-expanded=true] .wk-caret{transform:rotate(180deg)}
-.wk-caret,#px-history .ph summary:after{transition:transform .38s cubic-bezier(.24,1.36,.36,1)}
+.wk-caret,#px-history .ph summary:after{transition:transform .46s cubic-bezier(.22,1.09,.3,1)}
 body{letter-spacing:-.012em;min-height:100svh}
 button:focus-visible,select:focus-visible,summary:focus-visible,.px-choice:focus-within{outline:2px solid var(--accent);outline-offset:3px}
 button{transition:background .18s,color .18s}
 .wrap,.topbar-in{max-width:1300px;padding-inline:max(env(safe-area-inset-left),var(--pad)) max(env(safe-area-inset-right),var(--pad))}
 .wrap{padding-top:0}
-.topbar-in{padding-block:0;height:64px}
+:root{--header-height:72px}
+.topbar-in{padding-block:0;height:var(--header-height)}
 .brand{gap:7px}
 .brand-name{font:700 18px/1.2 var(--disp);letter-spacing:-.04em}
 .brand-name span{color:var(--muted)}
@@ -131,18 +143,36 @@ button{transition:background .18s,color .18s}
 .px-scroll td{border-top:1px solid var(--rail)}
 .px-scroll tr:hover td{background:#ffffff05}
 .px-over{color:var(--heart)}
-.px-dialog{width:min(530px,94vw);margin:auto;max-height:82dvh;overscroll-behavior:contain;box-shadow:0 30px 90px #0009}
-.px-dialog::backdrop{background:#04090ebb;transition:opacity .19s ease}
+.px-dialog{width:min(530px,94vw);margin:auto;max-height:82svh;overscroll-behavior:contain;box-shadow:0 30px 90px #0009}
+.px-dialog::backdrop{background:#04090ebb;transition:opacity .25s ease-out}
+@starting-style{.px-dialog[open]::backdrop{opacity:0}}
 .px-dialog.leaving::backdrop{opacity:0}
 .px-dialog p{margin-top:14px}
 .px-dialog table{margin-top:14px}
 .px-close,.px-help{flex:none}
-.px-dialog{padding:26px;overflow-x:clip;overflow-y:auto;touch-action:pan-y pinch-zoom;background:#181c23;color:var(--ink);border:1px solid var(--rail);border-radius:18px}
+/* Keep the close control in reach even at the bottom of a long lap list.
+   Only the detail area scrolls, so a wrapped title needs no guessed offset. */
+.px-dialog{--inset:24px;padding:0;overflow:hidden;touch-action:pan-y pinch-zoom;background:#181c23;color:var(--ink);border:1px solid var(--rail);border-radius:22px}
+.px-dialog[open]{display:flex;flex-direction:column}
+.px-dialog>.px-row{
+  flex:none;margin:0;padding:12px calc(var(--inset) - 7px) 10px var(--inset);
+  gap:8px;border-bottom:1px solid #fff1
+}
+.px-dialog-body{
+  min-height:0;overflow:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#ffffff40 transparent;padding:0 var(--inset) var(--inset);scroll-padding-block:44px 12px
+}
+.px-dialog-body:before{display:block;content:"";height:14px}
+.px-dialog-body:focus-visible{outline-offset:-3px}
+.px-dialog-body>:first-child{margin-top:0}
+.px-dialog .px-scroll thead th{
+  position:sticky;top:0;z-index:1;background:#29272c;color:#ebe9ee;
+  box-shadow:0 1px #ffffff14
+}
 .px-review .px-choice{border-radius:22px;min-height:42px}
 .px-rest .pr35{margin-top:28px}
 .px-rest .pr35-value b{font-weight:500;font-size:30px;letter-spacing:-.045em}
 #px-history .ph>details>summary{font:700 23px var(--disp);letter-spacing:-.04em}
-#px-history .ph summary svg{display:none}
 #px-history .ph select{min-width:0;max-width:100%}
 
 /* Week summary, plan and archive */
@@ -184,9 +214,17 @@ button{transition:background .18s,color .18s}
 .pill-warn{color:var(--warn);background:#f1a4bb10}
 .day-badges:has(.pill-done:only-child){display:none}
 .day-btn:disabled{cursor:default;opacity:1}
-.day-splits{padding-inline:0}
-.split-tbl{min-width:0}
-.split-tbl th{font-weight:500;font-size:12px}
+.wk-card,.day-list .day-row{overflow:clip}
+.day-splits{padding-inline:0;border-top:none}
+.split-tbl{min-width:0;margin-top:0;border-spacing:0;border-collapse:separate}
+.split-tbl th{
+  position:sticky;top:calc(var(--header-height) + env(safe-area-inset-top) + 1px);z-index:1;
+  font-weight:550;font-size:12px;color:#eeebef;background:#29272c
+}
+.split-tbl :is(th,td){padding-block:9px}
+.split-tbl td:nth-child(3){color:var(--route);font-weight:600}
+.split-tbl td:nth-child(5){color:var(--heart)}
+.split-tbl td:first-child{color:var(--muted)}
 #tab-progress>.card-hero{padding:10px 0 0;background:none;border:none}
 #tab-progress .sum-title{font-size:clamp(32px,4.4vw,56px);letter-spacing:-.045em;margin-block:8px 16px}
 .read-tile,.sl-tile,.blk-card,.check-card,.cp-card,.phase-card{border:0;background:none}
@@ -202,24 +240,26 @@ button{transition:background .18s,color .18s}
 .blk-cards,.phase-grid,.cp-grid,.check-grid{background:none;border-radius:0}
 #tab-ventura .goal-range{accent-color:var(--accent)}
 #tab-ventura .goal-range::-webkit-slider-thumb{background:var(--accent)}
-:is(.day-splits,.px-compare,.px-scroll,.ph-scroll){container-type:inline-size;max-width:100%;overflow:visible}
+:is(.day-splits,.px-compare,.px-scroll){container-type:inline-size;max-width:100%;overflow:visible}
 table{overflow-wrap:anywhere}
 @container(max-width:650px){
-  .ph-scroll table.wide-data tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .ph-scroll table.wide-data td:nth-child(2){grid-column:span 2}
-  .ph-scroll table.wide-data td{white-space:normal}
-}
-@container(max-width:650px){
-  .ph-scroll .wide-data,.px-compare table,
-  :is(.ph-scroll,.px-compare) table tbody{display:block;min-width:0}
-  :is(.ph-scroll,.px-compare) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  :is(.ph-scroll,.px-compare) tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--rail);gap:12px;padding:16px 0}
-  :is(.ph-scroll,.px-compare) tr td:is(:first-child,:nth-child(n)){text-align:left;white-space:normal;padding:0;border:none;background:none}
+  .px-compare table,
+  .px-compare table tbody{display:block;min-width:0}
+  .px-compare thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .px-compare tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--rail);gap:12px;padding:16px 0}
+  .px-compare tr td:is(:first-child,:nth-child(n)){text-align:left;white-space:normal;padding:0;border:none;background:none}
   .px-compare table td:first-child{grid-column:1/-1;color:white;font-weight:600;font-size:14px}
-  .ph-scroll table td:first-child{grid-column:span 1}
-  .ph-scroll table td:before,.px-compare table td:not(:first-child):before{display:block;content:attr(data-label);color:var(--dim);font-size:11px;margin-bottom:3px}
+  .px-compare table td:not(:first-child):before{display:block;content:attr(data-label);color:var(--dim);font-size:11px;margin-bottom:3px}
 }
-@container(max-width:440px){
+/* Short numerical columns fit on one line, keeping each lap aligned with
+   its neighbors. Keep a labelled stack for unusually narrow containers. */
+@container(min-width:248px) and (max-width:460px){
+  table.wide-data :is(th,td){padding:10px clamp(2px,1cqi,4px);font-size:clamp(11px,3.7cqi,13px);line-height:1.25}
+  table.wide-data th{font-size:clamp(10.5px,3.45cqi,12px);font-weight:600;overflow-wrap:normal}
+  table.wide-data td{white-space:nowrap}
+  .split-tbl.wide-data th:last-child{width:24%}
+}
+@container(width < 248px){
   table.wide-data,table.wide-data tbody{display:block;min-width:0}
   table.wide-data thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   table.wide-data tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--rail);gap:10px 8px;padding:14px 0}
@@ -236,7 +276,7 @@ table{overflow-wrap:anywhere}
   .day-btn{gap:10px}
 }
 @media(max-width:860px){
-  .topbar-in{height:48px}
+  :root{--header-height:48px}
   .sync-pill{font-size:11px}
   .brand-name{font-size:17px}
   .day-strip .ds-pill .ds-mi{font-size:18px}
@@ -255,7 +295,7 @@ table{overflow-wrap:anywhere}
   .px-legend{font-size:11px;gap:8px 12px;flex-wrap:wrap}
   .px-review .px-choice{padding:7px 10px;gap:4px;font-size:12px;min-height:36px}
   .px-card h3 b,.px-session b{font-size:36px}
-  .px-dialog{padding:18px}
+  .px-dialog{--inset:17px}
   .px-scroll table{font-size:12px}
   .px-scroll th,.px-scroll td{padding:8px 4px}
   .px-profile span{font-size:10px}
@@ -285,9 +325,11 @@ table{overflow-wrap:anywhere}
 #go-pulse{align-self:flex-end}
 #go-pulse:hover,.px-link:hover{color:var(--ink)}
 .widget{min-width:0;isolation:isolate;position:relative;background:var(--card);border-radius:var(--r);padding:var(--in);text-align:left}
-button.widget{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;transition:filter .18s,transform .18s}
-@media(hover:hover){button.widget:hover{filter:brightness(1.1)}}
-button.widget:active{transform:scale(.98)}
+button.widget{display:flex;flex-direction:column;align-items:stretch;overflow:hidden}
+@media(hover:hover) and (pointer:fine){
+  button.widget{transition:filter .18s}
+  button.widget:hover{filter:brightness(1.1)}
+}
 .px-week,.week-home{display:grid;gap:var(--g);align-items:stretch}
 .px-race{grid-area:race}
 .px-next{grid-area:run}
@@ -473,7 +515,7 @@ button.px-race{
 @media(max-width:760px){
   :root{--pad:clamp(10px,2.8vw,18px);--g:clamp(7px,1.8vw,11px);--in:clamp(12px,3.25vw,16px)}
   html{scroll-padding-top:calc(58px + env(safe-area-inset-top))}
-  .topbar-in{height:44px}
+  :root{--header-height:44px}
   .brand{gap:6px}
   .brand-mark{width:28px;height:28px}
   .brand-name{font-size:15px}
@@ -578,14 +620,13 @@ button.px-race{
   .px-week .px-switch button{width:27px}
 }
 
-/* Leave room for browser controls and the iPhone home indicator.
-   Preserve label sizes as the available chart height changes. */
+/* A swipe changes the browser toolbar and bottom inset. Only the viewport
+   width determines the vertical rhythm of the page, including the charts. */
 @media(max-width:540px){
-  .bars{height:clamp(48px,20svh - 99px - env(safe-area-inset-bottom) / 2,96px)}
-  .patterns article:first-child .bars{height:clamp(54px,20svh - 93px - env(safe-area-inset-bottom) / 2,102px)}
-}
-@media(max-width:540px) and (max-height:910px){
-  .topbar-in{height:41px}
+  .patterns{--bar-height:clamp(48px,50vw - 132px,96px)}
+  .bars{height:var(--bar-height)}
+  .patterns article:first-child .bars{height:calc(var(--bar-height) + 6px)}
+  :root{--header-height:41px}
   #tab-pulse .today-head{padding-block:8px 7px}
   #tab-pulse .today-head h1{font-size:23px}
   .px-week{gap:6px}
@@ -599,7 +640,7 @@ button.px-race{
   .patterns article:not(:first-child) .bar-key{margin-top:8px}
 }
 
-@media(max-width:540px) and (max-height:807px){
+@media(max-width:380px){
   #tab-pulse .today-head{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
   .px-week{margin-top:8px}
   .px-next .px-date.px-short{display:block}
@@ -845,13 +886,17 @@ button.px-race{
   .race-target{grid-template-columns:1fr .85fr 1.1fr 1.3fr;gap:2px}
 }
 
-/* A single pre-rendered texture, sized to the screen. The light scrolls
-   naturally with the page, without a full-screen blur or scroll handler. */
-body{
-  background:var(--bg) url(assets/ventura-glow.webp) center top / 100% clamp(770px,100lvh,1140px) repeat-y;
+/* One stationary layer behind every tab. A real fixed element also works in
+   mobile Safari, where background-attachment:fixed isn't reliable. Keep its
+   light anchored to the width as the address bar changes the viewport. */
+body{isolation:isolate;background:none}
+body::before{
+  content:"";pointer-events:none;position:fixed;inset:0;min-height:100lvh;
+  z-index:-1;transform:translateZ(0);
+  background:var(--bg) url(assets/ventura-glow.webp) center top / 100% clamp(770px,216vw,1140px) no-repeat;
 }
-@media(min-width:800px) and (min-aspect-ratio:1/1){
-  body{background-image:url(assets/ventura-glow-wide.webp);background-size:100% clamp(840px,74vw,1320px)}
+@media(min-width:861px){
+  body::before{background-image:url(assets/ventura-glow-wide.webp);background-size:100% clamp(840px,74vw,1320px)}
 }
 
 /* Smoked glass lets the light through at the edges of the content. */
@@ -868,7 +913,7 @@ body{
 #main .blk-card.is-cur{background:var(--accent-soft)}
 #main .sl-tile{padding:8px}
 #main .pill,#main .px-choice,#main .copy-btn,#main .ds-pill.today,
-.race-actions #race-count,.ph select,.ph .ph-range{
+.race-actions #race-count{
   border:0;box-shadow:inset 0 0 0 1px #fffbf611;background-color:#fff9f712
 }
 .race-actions #explorer{
@@ -889,8 +934,9 @@ body{
   #tab-pulse .patterns-head:before{right:calc(2px - var(--pad))}
 }
 
-/* The navigation bar is the only glass that moves over the data.
-   Keep its labels dark-backed, even without accelerated backdrop blur. */
+/* Layer the navigation's reflections over a dark translucent tint. WebKit
+   can reuse the surface as the charts pass underneath without sampling and
+   blurring them again on every scroll frame. */
 .topbar{
   padding-top:env(safe-area-inset-top);background:#0e0d0f;
   border-color:#fff1;-webkit-backdrop-filter:none;backdrop-filter:none;
@@ -921,7 +967,7 @@ body{
 :is(.seg-btn,.mob-tab).on,:is(.seg-btn,.mob-tab).on .mob-ic-pill{color:#fffefa;background:transparent;font-weight:650}
 :is(.seg-btn,.mob-tab).on svg g{stroke-width:2.35}
 @media(min-width:861px){
-  .topbar-in{height:72px;grid-template-columns:1fr minmax(424px,45%) 1fr}
+  .topbar-in{grid-template-columns:1fr minmax(424px,45%) 1fr}
   .seg-nav{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:48px;width:100%}
   .seg-nav:before{background:var(--lens),#ecf3ff0d;box-shadow:inset 0 1px 1px #fff4,inset 0 0 0 1px #fff1}
   .seg-btn{padding:0;font-size:13px;font-weight:500}
@@ -940,7 +986,9 @@ body{
     --lip:5px;left:50%;right:auto;transform:translate3d(-50%,0,0);
     width:min(422px,calc(100% - 38px));height:61px;bottom:max(13px,env(safe-area-inset-bottom));
     grid-template-columns:repeat(4,minmax(0,1fr));
-    background-color:#121014e3;-webkit-backdrop-filter:saturate(1.8) blur(8px);backdrop-filter:saturate(1.8) blur(8px)
+    background:radial-gradient(ellipse 46% 80% at 0% 0%,#b8c4ea10,transparent),
+      linear-gradient(145deg,#fff8fc0d,transparent 43%,#f9f7fe07),#141216f8;
+    -webkit-backdrop-filter:none;backdrop-filter:none
   }
   .mob-nav:before{
     top:0;bottom:0;border-radius:0;
@@ -971,6 +1019,7 @@ body{
 }
 @media(prefers-reduced-transparency:reduce){
   :root{--surface:var(--card)}
+  body::before{display:none}
   body,.seg-nav,.mob-nav,.px-dialog{background:#171619;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
 @media(max-width:860px),(pointer:coarse){
@@ -978,7 +1027,8 @@ body{
   #px-history .ph select{font-size:16px}
   #tab-progress .chart-readout,#tab-ventura .chart-readout{min-height:calc(2.8em + 10px);line-height:1.4}
 }
-.px-dialog .px-close{flex:none}
+.px-dialog .px-close{flex:none;width:42px;height:42px;background:#ffffff0e}
+.px-dialog .px-close:hover{background:#ffffff19}
 .px-dialog .px-quick-detail{background:none;padding:0}
 .px-dialog .px-quick-detail p{min-height:0;margin:0 0 12px}
 #tab-pulse .px-quick-detail h3{margin:0 0 12px}
@@ -991,3 +1041,46 @@ body{
 .px-week-detail .pwc-plot{height:clamp(110px,17svh,165px)}
 .px-week-detail+.px-scroll table{margin-top:0}
 .px-week-detail+.px-scroll :is(th,td){padding-block:6px}
+/* Keep the range target finger-sized while retaining the 6px rail. */
+#tab-ventura .goal-head {margin-bottom:4px}
+#tab-ventura .goal-range {
+  display:block;
+  height:44px;
+  margin:0;
+  padding:0;
+  background:transparent;
+}
+#tab-ventura .goal-range::-webkit-slider-runnable-track {
+  height:6px;
+  border-radius:999px;
+  background:#e1eaff2e;
+}
+#tab-ventura .goal-range::-webkit-slider-thumb {margin-top:-9px}
+#tab-ventura .goal-range::-moz-range-track {
+  height:6px;
+  border-radius:999px;
+  background:#e1eaff2e;
+}
+#tab-ventura .slider-ticks {margin-top:0}
+
+@media(max-width:860px) {
+  /* Grow arrow targets without changing the grid or moving date labels. */
+  :is(.bar-switch,.px-switch) button {position:relative}
+  :is(.bar-switch,.px-switch) button::after {
+    content:'';
+    position:absolute;
+    width:42px;
+    height:42px;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+  }
+  /* The last arrow sits at the screen edge on small phones. Extend its
+     target toward the date so the extra touch area stays on the page. */
+  .bar-switch button:last-child::after {left:auto;right:0;transform:translateY(-50%)}
+  .today-head #go-pulse {min-height:42px;margin-block:-6px}
+  .px-review .px-link {min-height:42px}
+}
+/* Distinguish lap controls and keep keyboard focus inside clipped rows. */
+#tab-weeks .day-btn[data-split-toggle] .day-pace {color:var(--accent-hi)}
+#tab-weeks .day-btn:focus-visible {outline-offset:-2px}
