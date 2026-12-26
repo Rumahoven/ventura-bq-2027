@@ -347,9 +347,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   gap:14px;
   align-items:center;
   text-align:left;
-  transition:background .15s ease;
 }
-.wk-hd:hover{background:rgba(255,255,255,.025)}
 .wk-hd-top{
   display:flex;
   align-items:center;
