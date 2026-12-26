@@ -11,10 +11,10 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/ventura-touch.png">
 <link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>html{background:#0d0d10;color-scheme:dark}</style>
-<link rel="stylesheet" href="pulse.css?v=16">
+<link rel="stylesheet" href="pulse.css?v=17">
 <link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
-<script defer src="dashboard-motion.js?v=4"></script>
+<script defer src="dashboard-motion.js?v=5"></script>
 <script defer src="pulse-language.js?v=3"></script>
 <script defer src="pulse-history.js?v=11"></script>
 <script defer src="pulse-data.js?v=3"></script>
@@ -22,7 +22,7 @@
 <script defer src="pulse-recovery.js?v=4"></script>
 <script defer src="pulse-analysis.js?v=3"></script>
 <script defer src="pulse-view.js?v=11"></script>
-<script defer src="dashboard.js?v=6"></script>
+<script defer src="dashboard.js?v=7"></script>
 </head>
 <body>
 <!--__SPRITE__-->
@@ -165,23 +165,21 @@
         <p class="prog-detail" hidden>Stretches of 2.8 miles or more at 6:45 per mile or faster, adjusted for hills. The dashed line marks your limit of 166 bpm. Larger dots mean longer stretches.</p>
       </article>
 
-      <article class="chart-card">
-        <div class="chart-top">
-          <div>
-            <h2 class="chart-h">Sleep &amp; recovery</h2>
-            <p class="chart-plain">Up to 30 nights · Score and sleeping pulse</p>
+      <article class="chart-card night-card">
+        <div class="night-head"><h2 class="chart-h">Sleep &amp; recovery</h2><span id="rec-verdict"></span></div>
+        <div id="night-controls">
+          <div class="night-picker">
+            <button id="night-prev" aria-label="Previous night" type="button"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg></button>
+            <strong id="night-date" aria-live="polite"></strong>
+            <button id="night-next" aria-label="Next night" type="button"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg></button>
           </div>
-          <span class="pill" id="rec-verdict">—</span>
+          <div id="sleep-row" role="group" aria-label="Sleep metric"></div>
+          <div class="night-baseline"><span id="rec-average"></span><span id="night-diff"></span></div>
+          <div class="chart-wrap" id="rec-wrap"></div>
+          <div id="rec-readout"></div>
         </div>
-        <div class="sleep-row" id="sleep-row"></div>
-        <div class="chart-readout num" id="rec-readout">Tap a night for details</div>
-        <div class="chart-wrap" id="rec-wrap"></div>
-        <div class="chart-leg">
-          <span class="leg-i"><span class="leg-sw" style="background:var(--sleep)"></span>Sleep score (0–100)</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--heart)"></span>Sleeping pulse (bpm)</span>
-        </div>
-        <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
-        <p class="prog-detail" hidden>Bars show sleep scores on the left scale. The line shows sleeping heart rate on the right. Gaps mean missing readings.</p>
+        <button type="button" class="prog-info" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+        <p class="prog-detail" hidden>Tap a metric to change the chart. Tap a night or use the arrows to compare readings. The dashed line averages available readings across up to 30 nights with sleep scores. Other sleep is the time outside deep and REM sleep. Gray bars have no stage breakdown. HRV measures how much the time between heartbeats varies, in milliseconds. A dash means no reading.</p>
       </article>
     </div>
 

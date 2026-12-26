@@ -563,7 +563,7 @@ function attachScrub(svg, xs, onIdx) {
       const d = Math.abs(xs[i] - px);
       if (d < dist) { dist = d; best = i; }
     }
-    if (selected === best) return;
+    if (selectedPoints.get(svg.id) === best) return;
     selected = best;
     selectedPoints.set(svg.id,best);
     onIdx(best);
@@ -642,21 +642,9 @@ function renderProgress() {
 
   // Sleep and recovery over the last 30 nights
   const sl = (D.sleep || []).filter(s => s.score > 0).slice(-30);
-  if (sl.length >= 2) {
-    const avgScore = Math.round(sl.reduce((a,s) => a + s.score, 0) / sl.length);
-    const avgMins = Math.round(sl.reduce((a,s) => a + s.mins, 0) / sl.length);
-    const hrDays = sl.filter(s => s.hrAvg > 0);
-    const avgHR = hrDays.length ? Math.round(hrDays.reduce((a,s) => a + s.hrAvg, 0) / hrDays.length) : 0;
-    const lastHrv = (D.hrv || []).slice().reverse().find(a => a[0] <= D.asof && a[1] > 0);
-    $('#sleep-row').innerHTML = `
-      <div class="sl-tile"><div class="sl-k">Avg score</div><div class="sl-v num">${avgScore}</div></div>
-      <div class="sl-tile"><div class="sl-k">Avg sleep</div><div class="sl-v num">${fmtHM(avgMins)}</div></div>
-      <div class="sl-tile"><div class="sl-k">Sleeping pulse</div><div class="sl-v num">${avgHR ? avgHR+' bpm':'—'}</div></div>
-      <div class="sl-tile"><div class="sl-k">Heart rate variability${lastHrv ? ` · ${fmtMD(lastHrv[0])}` : ''}</div><div class="sl-v num">${lastHrv ? `${lastHrv[1]} ms` : '—'}</div></div>`;
-    const vEl = $('#rec-verdict');
-    vEl.textContent = `${sl.length} nights · through ${fmtMD(sl[sl.length-1].date)}`;
-    vEl.className = 'pill';
-  }
+  const sleepView={key:'mins',index:null};
+  $('#rec-verdict').textContent=sl.length?sl.length+' recorded nights':'No sleep records';
+  if(!sl.length) $('#night-controls').hidden=true;
 
   // Training block comparison
   const blks = D.blocks || [];
@@ -698,11 +686,11 @@ function renderProgress() {
     labelTables($('#tab-progress'));
   }
 
-  const series = {easyRuns, mpEfforts, under166, loadLabel, sl};
+  const series = {easyRuns, mpEfforts, under166, loadLabel, sl, sleepView};
   sizeChart('#ef-wrap',620,width => drawProgressCharts(width,series));
 }
 
-function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl}) {
+function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl,sleepView}) {
   const W = chartWidth, H = W < 470 ? 154 : 192;
   const L=37, R=W-25, T=12, B=H-24, depth=B-T;
   const axis='#bdbfc9';
@@ -825,32 +813,99 @@ function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl
     if(!selectedPoints.has('mp-svg')) $('#mp-readout').innerHTML=`Lowest pulse · <strong>${best.hr} bpm</strong><br>${fmtMD(best.date)} · ${best.mi.toFixed(1)} mi at ${fmtPace(best.pace)}/mi`;
   }
 
-  if(sl.length>=2){
-    const step=(R-L)/sl.length, width=Math.min(16,step*.74);
-    const xs=sl.map((_,i)=>L+step*(i+.5));
-    const hrs=sl.map(s=>s.hrAvg).filter(v=>v>0);
-    const low=Math.floor((Math.min(...hrs)-3)/2)*2,high=Math.ceil((Math.max(...hrs)+3)/2)*2;
-    const score=v=>B-depth*v/100;
-    const pulse=v=>T+depth*(high-v)/(high-low);
-    const segments=[];
-    sl.forEach((s,i)=>{
-      if(!(s.hrAvg>0)) return;
-      if(!i||!(sl[i-1].hrAvg>0)||daysBetween(sl[i-1].date,s.date)!==1) segments.push([]);
-      segments[segments.length-1].push([xs[i],pulse(s.hrAvg)]);
-    });
-    const line=segments.map(trace).join('');
-    series('rec','Sleep scores and sleeping pulse',xs,`
-      <defs>${gradient('score-bars','#b9aaff',.92,.25)}</defs>
-      ${[0,50,100].map(v=>horizontal(score(v),v,'#c2b4ff')).join('')}
-      ${hrs.length?[low,(low+high)/2,high].map(v=>text(R+7,pulse(v)+4,v,'start','#ffabc2')).join(''):''}
-      ${dates(xs,sl.map(s=>s.date))}
-      ${sl.map((s,i)=>`<rect x="${xs[i]-width/2}" y="${score(s.score)}" width="${width}" height="${B-score(s.score)}" rx="${Math.min(width/2,2.8)}" fill="url(#score-bars)"/>`).join('')}
-      ${line?path(line,'#24163395',4)+path(line,'#ffabc2',2):''}
-      ${segments.flatMap(group=>group.map(([x,y])=>dot(x,y,2.35,'#ffc0d3','#482839',.8))).join('')}`,i=>{
-        const s=sl[i];
-        return {marks:pin(xs[i],score(s.score),'#b8aff9')+(s.hrAvg>0?pin(xs[i],pulse(s.hrAvg),'#ffabc2'):''),
-          caption:`<strong>${fmtMD(s.date)}</strong> · Score <strong>${s.score}</strong> · ${fmtHM(s.mins)}<br>Sleeping pulse <strong>${s.hrAvg>0?s.hrAvg+' bpm':'—'}</strong>`};
-      });
+  if (sl.length) {
+    const hrv=new Map((D.hrv||[]).filter(a=>a[0]<=D.asof && a[1]>0).map(a=>[a[0],a[1]]));
+    const nights=sl.map(s=>({...s,hrv:hrv.get(s.date)}));
+    const latestHrv=Array.from(hrv.entries()).at(-1);
+    const metrics=[
+      ['mins','Asleep','#91bcff'],['score','Score','#c3a7ff'],
+      ['hrAvg','Heart rate','#ff9db9'],['hrv','HRV','#72e0ca']
+    ];
+    const fmt=(k,v)=>!v?'—':k==='mins'?fmtHM(v):v+({score:'/100',hrAvg:' bpm',hrv:' ms'}[k]);
+    const metricBar=$('#sleep-row');
+    const state=sleepView;
+    state.index=Math.min(state.index??nights.length-1,nights.length-1);
+    metricBar.innerHTML=metrics.map(([k,label,color])=>`<button type="button" data-night="${k}" style="--night:${color}" aria-pressed="${state.key===k}"><span>${label}</span><b></b></button>`).join('');
+    const buttons=Array.from(metricBar.children);
+    const unit=v=>v.replace(/(h|m(?!s)|\/100| bpm| ms)/g,'<small>$1</small>');
+    const dx=(R-L)/nights.length, xs=nights.map((_,i)=>L+dx*(i+.5));
+    const swatch=(color,label)=>`<span><i style="background:${color}"></i>${label}</span>`;
+    function drawSleep(){
+      const [key,label,color]=metrics.find(m=>m[0]===state.key);
+      const vals=nights.map(n=>n[key]).filter(v=>v>0);
+      const avg=vals.length?Math.round(vals.reduce((a,b)=>a+b,0)/vals.length):0;
+      const bars=key==='mins'||key==='score';
+      const low=bars||!vals.length?0:Math.max(0,Math.floor((Math.min(...vals)-2)/5)*5);
+      const high=key==='score'?100:key==='mins'?Math.max(480,Math.ceil(Math.max(0,...vals)/120)*120):Math.ceil((Math.max(low,...vals)+2)/5)*5;
+      const y=v=>B-depth*(v-low)/(high-low);
+      const w=Math.min(19,dx*.76);
+      const phase=n=>n.deep>0&&n.rem>0&&n.deep+n.rem<=100;
+      const stageColors=['#8275ee','#68b7ff','#80e2d8'];
+      const defs=[gradient('night-fill',color,.35,0),gradient('night-score',color,1,.42)];
+      const points=[];
+      const marks=nights.map((n,i)=>{
+        const v=n[key];
+        if(!(v>0)) return '';
+        const cx=xs[i],cy=y(v);
+        if(!bars){
+          if(!i||!(nights[i-1][key]>0)||daysBetween(nights[i-1].date,n.date)!==1) points.push([]);
+          points.at(-1).push([cx,cy]);
+          return dot(cx,cy,2.35,color,'#211d28',.7);
+        }
+        let fill='url(#night-score)';
+        if(key==='mins'){
+          fill='#8492aa';
+          if(phase(n)){
+            const a=n.deep,b=a+n.rem;
+            defs.push(`<linearGradient id="night-${i}" x1="0" x2="0" y1="1" y2="0">
+              <stop stop-color="#5545bb"/><stop offset="${a-1}%" stop-color="${stageColors[0]}"/>
+              <stop offset="${a+1}%" stop-color="${stageColors[1]}"/><stop offset="${b-1}%" stop-color="#519afa"/>
+              <stop offset="${b+1}%" stop-color="#47bdbb"/><stop offset="1" stop-color="${stageColors[2]}"/></linearGradient>`);
+            fill='url(#night-'+i+')';
+          }
+        }
+        return `<rect x="${cx-w/2}" y="${cy}" width="${w}" height="${B-cy}" rx="${Math.min(3,w/2)}" fill="${fill}"/>`;
+      }).join('');
+      const lines=points.map(group=>`<path d="${trace(group)}V${B}H${group[0][0]}Z" fill="url(#night-fill)"/>${path(trace(group),color)}`).join('');
+      $('#rec-wrap').innerHTML=`<svg class="chart-svg" id="rec-svg" role="img" aria-label="${label} over ${sl.length} recorded nights" viewBox="0 0 ${W} ${H}">
+        <defs>${defs.join('')}</defs>
+        ${[low,(low+high)/2,high].map(v=>horizontal(y(v),key==='mins'?v/60+'h':v)).join('')}
+        ${dates(xs,nights.map(n=>n.date))}${lines}${marks}
+        ${avg?`<path d="M${L},${y(avg)}H${R}" stroke="#ffffffa8" stroke-dasharray="3 3"/>`:''}
+        <g class="position-indicator"></g></svg>`;
+      const svg=$('#rec-svg'),marker=svg.lastElementChild;
+      buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.night===key)));
+      $('#rec-average').textContent=avg?'Avg '+fmt(key,avg):'No readings';
+      function pick(i){
+        const n=nights[i],v=n[key];
+        state.index=i;
+        selectedPoints.set('rec-svg',i);
+        $('#night-date').textContent=fmtDOW(n.date)+', '+fmtMD(n.date);
+        $('#night-prev').disabled=i===0;
+        $('#night-next').disabled=i===nights.length-1;
+        buttons.forEach(b=>{const k=b.dataset.night;b.lastElementChild.innerHTML=unit(fmt(k,n[k]));});
+        marker.innerHTML=`<rect x="${xs[i]-dx*.49}" y="${T}" width="${dx*.98}" height="${depth}" rx="3" fill="#ffffff15"/>`+
+          (v>0?(bars?`<rect x="${xs[i]-w/2}" y="${y(v)}" width="${w}" height="${B-y(v)}" rx="${Math.min(3,w/2)}" fill="none" stroke="white" stroke-width="1.3"/>`:pin(xs[i],y(v),color)):'');
+        const delta=Math.abs(v-avg);
+        const diff=key==='mins'?(delta>=60?fmtHM(delta):delta+' min'):delta+({score:' pts',hrAvg:' bpm',hrv:' ms'}[key]);
+        $('#night-diff').textContent=!v?'No reading':v===avg?'At average':diff+(v>avg?' above avg':' below avg');
+        $('#rec-readout').innerHTML=key==='mins'?(phase(n)?['Deep','REM','Other'].map((l,j)=>swatch(stageColors[j],l+' '+[n.deep,n.rem,100-n.deep-n.rem][j]+'%')).join(''):'Sleep stages unavailable'):
+          key==='score'?'Sleep score out of 100':key==='hrAvg'?'Lowest sleeping heart rate · '+fmt('hrAvg',n.hrMin):
+          latestHrv?'Latest HRV · '+fmtMD(latestHrv[0])+' · '+fmt('hrv',latestHrv[1]):'No variability readings';
+      }
+      pick(state.index);
+      attachScrub(svg,xs,pick);
+      const move=step=>pick(Math.max(0,Math.min(nights.length-1,state.index+step)));
+      $('#night-prev').onclick=()=>move(-1);
+      $('#night-next').onclick=()=>move(1);
+    }
+    metricBar.onclick=e=>{
+      const button=e.target.closest('button[data-night]');
+      if(!button||button.dataset.night===state.key) return;
+      state.key=button.dataset.night;
+      drawSleep();
+    };
+    drawSleep();
   }
 }
 

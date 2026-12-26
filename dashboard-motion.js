@@ -2,7 +2,8 @@
 const dashboardUI = (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const main = document.getElementById('main');
-  let active, nextId = 0;
+  const springs = new Map();
+  let nextId = 0;
   let stopReturn;
 
   // If a collapse removes the bottom of the document, keep the tapped row in
@@ -13,7 +14,7 @@ const dashboardUI = (() => {
     if (main.style.minHeight !== height) main.style.minHeight = height;
   }
   function release() {
-    if (!main.style.minHeight || active) return;
+    if (!main.style.minHeight || springs.size) return;
     const panel = main.querySelector('[data-panel]:not([hidden])');
     const bottom = panel.getBoundingClientRect().bottom + parseFloat(getComputedStyle(main).paddingBottom);
     if (scrollY <= 0 || bottom >= document.documentElement.clientHeight) main.style.minHeight = '';
@@ -23,7 +24,7 @@ const dashboardUI = (() => {
   else {
     let idle;
     document.addEventListener('scroll',()=>{
-      if (!main.style.minHeight || active) return;
+      if (!main.style.minHeight || springs.size) return;
       clearTimeout(idle);
       idle = setTimeout(release,180);
     },{passive:true});
@@ -67,135 +68,109 @@ const dashboardUI = (() => {
     release();
   }
 
-  // Damped oscillator, expressed in pixels and milliseconds. A second tap
-  // changes the destination without resetting the current position or speed.
-  // Near-critical damping brings a reveal to its boundary without a bounce.
-  function spring(from, to, speed, duration, damping = .92) {
-    const phase = Math.PI - Math.acos(damping);
-    const w = phase / duration;
-    const drag = w*damping / Math.sqrt(1-damping*damping);
-    const a = from-to, b = (speed + drag*a)/w;
-    function at(time) {
-      if (time >= duration) return {value:to, speed:0};
-      const cos = Math.cos(w*time), sin = Math.sin(w*time);
-      const envelope = Math.exp(-drag*time);
-      const offset = envelope*(a*cos+b*sin);
-      return {value:to+offset, speed:envelope*w*(b*cos-a*sin)-drag*offset};
-    }
-    // The browser interpolates between the samples at display refresh rate.
-    // All moving layers use the same timeline, with no per-frame JS writes.
-    const count = Math.ceil(duration/10);
-    const samples = Array.from({length:count+1},(_,i)=>at(i*duration/count).value);
-    const layers = [];
-    const timing = {duration,fill:'both'};
-    let fallback;
-    return {
-      samples,
-      move(element, frames) { layers.push(element.animate(frames,timing)); },
-      read() { return at(layers[0].currentTime || 0); },
-      done(finish) {
-        layers[0].onfinish = finish;
-        fallback = setTimeout(finish,duration+240);
-      },
-      cancel() {
-        clearTimeout(fallback);
-        for (const layer of layers) {
-          layer.onfinish = null;
-          layer.cancel();
-        }
-      }
-    };
-  }
-
-  // The mask slides; the inner layer moves in the opposite direction. Text
-  // and charts stay at natural size and the browser lays the panel out once.
+  // The inner wrapper keeps its natural height. Only the outer height
+  // animates, so glass, borders, grid tracks and following rows never need
+  // separate transforms or a handoff back to normal layout.
   function wrap(button, content) {
     if (button.nextElementSibling?.classList.contains('fold-clip')) return button.nextElementSibling;
     const clip = document.createElement('div');
     clip.className = 'fold-clip';
     clip.id = 'fold-' + (++nextId);
     button.setAttribute('aria-controls',clip.id);
-    const mask = document.createElement('div');
-    mask.className = 'fold-mask';
-    if (!content) {
-      content = document.createElement('div');
-      content.className = 'fold-content';
-      while (button.nextSibling) content.append(button.nextSibling);
-    }
-    mask.append(content);
-    clip.append(mask);
+    const inner = document.createElement('div');
+    inner.className = 'fold-content';
+    if (content) inner.append(content);
+    else while (button.nextSibling) inner.append(button.nextSibling);
+    clip.append(inner);
     button.after(clip);
     return clip;
   }
 
-  function fold(button, content) {
-    // Sibling rows share a layout. Settle the old branch before measuring a
-    // different one. A reversal of the same row inherits its spring instead.
-    if (active && active.button !== button) active.finish();
-    const previous = active;
-    const details = content ? null : button.parentElement;
-    const open = previous ? !previous.open : details ? !details.open : content.hidden;
-    const start = previous?.motion.read();
-    const visible = show => {
-      if (details) details.open = show;
-      else content.hidden = !show;
-    };
-    reserve();
-    const clip = wrap(button,content);
-    if (!open && clip.contains(document.activeElement)) button.focus({preventScroll:true});
-    button.setAttribute('aria-expanded',String(open));
-    if (button.hasAttribute('data-wk-toggle')) button.closest('.wk-card').classList.toggle('open',open);
-    previous?.motion.cancel();
-    const card = clip.closest('.wk-card,#px-history');
-    const glass = previous?.glass || document.createElement('div');
-    function finish() {
+  // All disclosures use one clock. Retargeting preserves the displayed
+  // position and velocity. The frame loop writes styles without measuring.
+  let springFrame, lastFrame;
+  function paintSpring(job) {
+    if (job.sheet) return job.paint(job.value/job.height);
+    job.clip.style.height = job.value + 'px';
+    const fraction = job.height ? Math.min(1,job.value/job.height) : 0;
+    if (job.caret) job.caret.style.transform = 'rotate('+180*fraction+'deg)';
+    else job.button.style.setProperty('--fold-arrow',
+      'translateY('+(4*fraction-2)+'px) rotate('+(45+180*fraction)+'deg)');
+  }
+  function settleSprings() {
+    cancelAnimationFrame(springFrame);
+    springFrame = lastFrame = undefined;
+    const settling=Array.from(springs.values());
+    springs.clear();
+    for (const job of settling) {
+      if (job.sheet) {job.finish(); continue;}
+      const {button,clip,caret,open,visible}=job;
       visible(open);
+      clip.style.height = '';
       clip.inert = false;
       clip.classList.remove('moving');
-      card?.classList.remove('folding');
-      glass.remove();
-      active = null;
-      release();
+      if (caret) caret.style.transform = '';
+      else button.style.removeProperty('--fold-arrow');
     }
-    if (reduced.matches || !clip.animate) return finish();
+    release();
+  }
+  function advance(now) {
+    // Limit time skipped by a stalled frame, so a busy browser can't jump
+    // straight to the end. Solve the critically damped spring analytically.
+    const dt=Math.min(48,Math.max(0,now-lastFrame));
+    lastFrame=now;
+    const k=.019, decay=Math.exp(-k*dt);
+    let resting=true;
+    for (const job of springs.values()) {
+      const x=job.value-job.target, b=job.speed+k*x;
+      const raw=job.target+(x+b*dt)*decay;
+      job.value=Math.max(0,Math.min(job.height,raw));
+      job.speed=raw===job.value ? (job.speed-k*b*dt)*decay : 0;
+      paintSpring(job);
+      if (Math.abs(job.value-job.target)>.15 || Math.abs(job.speed)>.003) resting=false;
+    }
+    if (resting) settleSprings();
+    else springFrame=requestAnimationFrame(advance);
+  }
+  function fold(button,content) {
+    const previous=springs.get(button);
+    const details=content ? null : button.parentElement;
+    const open=previous ? !previous.open : details ? !details.open : content.hidden;
+    reserve();
+    const clip=wrap(button,content);
+    const visible=show=>{
+      if (details) details.open=show;
+      else content.hidden=!show;
+    };
+    if (!open && clip.contains(document.activeElement)) button.focus({preventScroll:true});
+    const value=previous?.value ?? (open ? 0 : clip.getBoundingClientRect().height);
+    const caret=button.querySelector('.wk-caret');
+    button.setAttribute('aria-expanded',String(open));
+    if (button.hasAttribute('data-wk-toggle')) button.closest('.wk-card').classList.toggle('open',open);
+    springs.set(button,{button,clip,open,visible,caret,value,speed:previous?.speed || 0});
+    if (reduced.matches) return settleSprings();
 
     visible(true);
-    const mask = clip.firstElementChild;
-    const height = clip.getBoundingClientRect().height;
-    const from = start?.value ?? (open ? 0 : height);
-    const target = open ? height : 0;
-    const travel = Math.abs(target-from);
-    if (travel < .5 && Math.abs(start?.speed || 0) < .01) return finish();
-    clip.inert = !open;
+    clip.inert=!open;
     clip.classList.add('moving');
-    if (card && !previous) {
-      glass.className = 'fold-glass';
-      glass.setAttribute('aria-hidden','true');
-      card.classList.add('folding');
-      card.prepend(glass);
+    // Measure the final layout once per tap, including nested open rows.
+    for (const job of springs.values()) if (job.clip) job.clip.style.height=job.open?'auto':'0px';
+    for (const job of springs.values()) {
+      if (!job.clip) continue;
+      const natural=job.clip.firstElementChild.getBoundingClientRect().height;
+      job.height=Math.max(job.value,natural);
+      job.target=job.open?natural:0;
     }
-    const duration = Math.min(755,(open ? 405 : 350) + 8.4*Math.sqrt(travel));
-    const motion = spring(from,target,start?.speed || 0,duration);
-    const offsets = motion.samples.map(h=>Math.min(0,Math.max(-height,h-height)));
-    const move = offsets.map(y=>({transform:'translate3d(0,'+y+'px,0)'}));
-    motion.move(mask,move);
-    motion.move(mask.firstElementChild,offsets.map(y=>({transform:'translate3d(0,'+(-y)+'px,0)'})));
-    if (card) motion.move(glass,move);
-    // Follow the document flow from this row out to its week and the next
-    // weeks. Moving them together keeps gaps constant even for tall tables.
-    for (let row=clip; !row.hasAttribute('data-panel'); row=row.parentElement) {
-      for (let next=row.nextElementSibling; next; next=next.nextElementSibling) {
-        if (!next.matches('dialog,script,style,[hidden]')) motion.move(next,move);
-      }
-    }
-    const job = {open,button,clip,glass,motion,finish(){
-      if (active !== job) return;
-      motion.cancel();
-      finish();
-    }};
-    active = job;
-    motion.done(job.finish);
+    for (const job of springs.values()) paintSpring(job);
+    startClock();
   }
+  function startClock() {
+    if (springFrame===undefined) {
+      lastFrame=performance.now();
+      springFrame=requestAnimationFrame(advance);
+    }
+  }
+
   // Blend just the panels. The background, header and tab strip stay live.
   // Keep the previous panel at its exact viewport position while the new
   // one takes over the document and restores its own scroll offset.
@@ -224,7 +199,7 @@ const dashboardUI = (() => {
         const value = from + (to-from)*progress;
         if (panel !== next && value > .005) weights.set(panel,value);
       }
-    } else active?.finish();
+    } else settleSprings();
     // Measure the live panel before changing layout. Earlier departures
     // already have a fixed top, including on a quick third or fourth tap.
     const top = weights.has(previous) ? previous.getBoundingClientRect().top+'px' : '';
@@ -271,15 +246,17 @@ const dashboardUI = (() => {
     }
   }
   reduced.addEventListener('change',()=>{
-    active?.finish();
+    settleSprings();
     if (layers.size) endBlend();
   });
   document.addEventListener('visibilitychange',()=>{
     if (document.hidden && layers.size) endBlend();
+    if (document.hidden && springs.size) settleSprings();
   });
   // Let keyboard navigation reach a newly opened descendant immediately.
   main.addEventListener('focusin',e=>{
-    if (active?.clip.contains(e.target) && e.target.matches(':focus-visible')) active.finish();
+    if (!e.target.matches(':focus-visible')) return;
+    for (const job of springs.values()) if (job.clip?.contains(e.target)) return settleSprings();
   });
   // A vertical swipe must not select a data point, move focus or rewrite
   // the chart. Let touch/pencil taps and deliberate sideways inspection
@@ -394,36 +371,37 @@ const dashboardUI = (() => {
   }
 
   function sheet(dialog) {
-    let y, opener, motion, closing = false;
+    let y, opener, closing = false;
     const body = dialog.querySelector('.px-dialog-body');
     function move(show) {
-      const start = motion?.read() || {value:show?0:1,speed:0};
-      motion?.cancel();
-      const track = spring(start.value,show?1:0,start.speed,show?455:330,.85);
-      track.move(dialog,track.samples.map(p=>({
-        transform:'translate3d(0,'+((1-p)*36)+'px,0) scale('+(1-(1-p)*.02)+')',
-        opacity:Math.min(1,Math.max(0,p*1.45))
-      })));
-      motion = track;
-      track.done(()=>{
-        if (motion !== track) return;
-        track.cancel();
-        motion = null;
-        if (!show) dismiss();
-      });
+      const previous=springs.get(dialog);
+      const job={sheet:true,height:36,target:show?36:0,value:previous?.value??(show?0:36),speed:previous?.speed||0,
+        paint(p) {
+          dialog.style.transform='translate3d(0,'+(1-p)*36+'px,0) scale('+(1-(1-p)*.02)+')';
+          dialog.style.opacity=p;
+          dialog.style.setProperty('--shade',p);
+        },
+        finish() {
+          if (!show) dismiss();
+          dialog.style.transform='';
+          dialog.style.opacity='';
+          dialog.style.removeProperty('--shade');
+        }
+      };
+      springs.set(dialog,job);
+      job.paint(job.value/job.height);
+      startClock();
     }
     function dismiss() {
       closing = false;
       dialog.close();
-      dialog.classList.remove('leaving');
       opener?.focus({preventScroll:true});
       if (Math.abs(scrollY-y) > .5) window.scrollTo({top:y,behavior:'instant'});
     }
     function close() {
       if (!dialog.open || closing) return;
-      if (reduced.matches || !dialog.animate) return dismiss();
+      if (reduced.matches) return dismiss();
       closing = true;
-      dialog.classList.add('leaving');
       move(false);
     }
     dialog.querySelector('.px-close').onclick = close;
@@ -440,7 +418,7 @@ const dashboardUI = (() => {
       dialog.showModal();
       body.scrollTop = 0;
       body.tabIndex = body.scrollHeight>body.clientHeight ? 0 : -1;
-      if (!reduced.matches && dialog.animate) move(true);
+      if (!reduced.matches) move(true);
     };
   }
 
