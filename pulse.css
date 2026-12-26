@@ -853,22 +853,9 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.px-choice:focus
 button{transition:background .18s,color .18s}
 .wrap,.topbar-in,#main>[data-panel][hidden]{max-width:1300px;padding-inline:max(env(safe-area-inset-left),var(--pad)) max(env(safe-area-inset-right),var(--pad))}
 .wrap{padding-top:0}
-/* Isolate the panels from the wallpaper. Only the outgoing layer needs
-   additive blending, preserving the brightness of shared pixels. */
-#main{isolation:isolate}
-#main>[data-panel][hidden]{
-  position:fixed;inset-inline:0;margin-inline:auto;pointer-events:none;
-}
-#main>.departing[hidden]{display:flex!important;z-index:1;mix-blend-mode:plus-lighter}
-#main>#tab-pulse.departing[hidden]{display:grid!important}
-/* Retain measurements for a return visit without painting inactive tabs. */
-@supports (content-visibility:hidden){
-  #main>[data-panel][hidden]:not(.departing){
-    display:flex!important;content-visibility:hidden;contain:strict;
-    top:0;height:0;padding-block:0;overflow:clip;
-  }
-  #main>#tab-pulse[hidden]:not(.departing){display:grid!important}
-}
+/* The wallpaper always paints below the dashboard, including during navigation. */
+#main{position:relative;z-index:1;isolation:isolate}
+#main>[data-panel][hidden]{display:none!important}
 :root{--header-height:72px}
 .topbar-in{padding-block:0;height:var(--header-height)}
 .brand{gap:7px}
@@ -1716,7 +1703,7 @@ button.px-race{
 body{isolation:isolate;background:none}
 body::before{
   content:"";pointer-events:none;position:fixed;inset:0;min-height:100lvh;
-  z-index:-1;transform:translateZ(0);
+  z-index:0;
   background:var(--bg) url(assets/ventura-glow.webp) center top / 100% clamp(770px,216vw,1140px) no-repeat;
 }
 @media(min-width:861px){

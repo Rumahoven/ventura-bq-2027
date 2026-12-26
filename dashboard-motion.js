@@ -171,95 +171,42 @@ const dashboardUI = (() => {
     }
   }
 
-  // Blend just the panels. The background, header and tab strip stay live.
-  // Keep the previous panel at its exact viewport position while the new
-  // one takes over the document and restores its own scroll offset.
-  const layers = new Map();
+  // Keep one live panel at full opacity. Crossfading transparent cards
+  // can expose the fixed wallpaper while mobile browsers swap layers.
   const tabOrder = Array.from(document.querySelectorAll('.seg-btn[data-tab]'),b=>b.dataset.tab);
-  const tabTiming = {duration:420,easing:'cubic-bezier(.28,.10,.22,1)',fill:'both'};
-  function endBlend(keep) {
-    for (const {motion} of layers.values()) motion.cancel();
-    layers.clear();
-    for (const panel of main.querySelectorAll('.departing')) {
-      if (keep?.has(panel)) continue;
-      panel.classList.remove('departing');
-      panel.style.top = '';
-    }
-  }
+  let glide;
   function changeTab(previous,next,restore,render) {
     stopReturn?.();
-    const animate = main.animate && !reduced.matches && !document.hidden;
+    glide?.cancel();
+    glide = null;
+    if (springs.size) settleSprings();
     const moveFocus = previous.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
-    const weights = new Map(), offsets = new Map();
-    // Use navigation order, since Pulse appears first in the document.
-    const direction = Math.sign(tabOrder.indexOf(next.dataset.panel)-tabOrder.indexOf(previous.dataset.panel));
-    const distance = Math.min(26,innerWidth*.045);
-    if (animate) {
-      // A second tap should continue from the mixture already on screen.
-      // Start at the fully opaque panel only when no switch is in flight.
-      if (!layers.size) weights.set(previous,1);
-      for (const [panel,{motion,from,to,x0,x1}] of layers) {
-        const progress = motion.effect.getComputedTiming().progress ?? 0;
-        const value = from + (to-from)*progress;
-        offsets.set(panel,x0+(x1-x0)*progress);
-        if (panel !== next && value > .005) weights.set(panel,value);
-      }
-    } else settleSprings();
-    // Measure the live panel before changing layout. Earlier departures
-    // already have a fixed top, including on a quick third or fourth tap.
-    const top = weights.has(previous) ? previous.getBoundingClientRect().top+'px' : '';
     if (restore) reserve(restore);
     else main.style.minHeight = '';
-    if (layers.size) endBlend(weights);
     previous.inert = true;
     previous.hidden = true;
     next.hidden = false;
     next.inert = false;
-    if (top) {
-      previous.style.top = top;
-      previous.classList.add('departing');
-    }
-    try {
-      render();
-      if (moveFocus) {
-        const title = next.querySelector('h1');
-        if (title) {
-          title.tabIndex = -1;
-          title.focus({preventScroll:true});
-        }
+    render();
+    if (moveFocus) {
+      const title = next.querySelector('h1');
+      if (title) {
+        title.tabIndex = -1;
+        title.focus({preventScroll:true});
       }
-      if (!weights.size) return;
-      let remaining = 1;
-      for (const value of weights.values()) remaining -= value;
-      weights.set(next,Math.max(0,remaining));
-      // One timeline for the fade and horizontal drift. Preserve both
-      // coordinates on interruption instead of restarting from a tab edge.
-      const frame=(opacity,x)=>({opacity,transform:'translate3d('+x+'px,0,0)'});
-      for (const [panel,from] of weights) {
-        const to = panel === next ? 1 : 0;
-        const x0=offsets.get(panel) ?? (to ? direction*distance : 0);
-        const x1=to ? 0 : -direction*distance*.72;
-        const motion=panel.animate([frame(from,x0),frame(to,x1)],tabTiming);
-        layers.set(panel,{motion,from,to,x0,x1});
-      }
-      // WebKit can queue finish events behind more input. Use the finished
-      // promise and guard against a cancellation from an earlier selection.
-      const final = layers.get(next).motion;
-      const settle = ()=>{
-        if (layers.get(next)?.motion === final) endBlend();
-      };
-      final.finished.then(settle,settle);
-    } catch (error) {
-      endBlend();
-      throw error;
     }
+    if (reduced.matches || document.hidden || !next.animate) return;
+    const direction = Math.sign(tabOrder.indexOf(next.dataset.panel)-tabOrder.indexOf(previous.dataset.panel));
+    const x = direction * Math.min(16,innerWidth*.03);
+    glide = next.animate([{transform:'translateX('+x+'px)'},{transform:'none'}],
+      {duration:420,easing:'cubic-bezier(.18,.8,.24,1)'});
   }
   reduced.addEventListener('change',()=>{
     settleSprings();
-    if (layers.size) endBlend();
+    glide?.cancel();
   });
   document.addEventListener('visibilitychange',()=>{
-    if (document.hidden && layers.size) endBlend();
+    if (document.hidden) glide?.cancel();
     if (document.hidden && springs.size) settleSprings();
   });
   // Let keyboard navigation reach a newly opened descendant immediately.
