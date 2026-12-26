@@ -2049,3 +2049,167 @@ body::before{
   .focus-total{min-width:44px}
   .focus-work strong,#sum-gain h3{font-size:14px}
 }
+
+/* Schedule — align totals, keep dates and status together. */
+#tab-weeks .wk-hd{grid-template-columns:minmax(0,1fr) auto 15px;gap:10px}
+#tab-weeks .wk-hd>div:first-child{grid-column:auto}
+#tab-weeks .wk-hd .wk-mi{display:block;text-align:right;font-variant-numeric:tabular-nums}
+#tab-weeks .wk-hd .wk-mi small{margin-top:5px}
+#tab-weeks .wk-sub{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;margin-top:6px}
+#tab-weeks .wk-sub .pill{padding:2px 7px;font-size:11px;line-height:1.35}
+#tab-weeks .wk-hd>.wk-caret{width:15px;height:15px}
+#tab-weeks .wk-name,.focus-work span,.day-detail{text-wrap:pretty}
+#tab-weeks .week-why strong{display:block;font-size:13px;color:var(--ink);font-weight:550}
+.week-why ul{margin:6px 0;padding-inline-start:16px}
+.week-why li+li{margin-top:5px}
+.week-why li::marker{color:var(--accent-hi)}
+#tab-weeks .focus-work span:empty{display:none}
+#tab-weeks .focus-row{gap:7px}
+#tab-weeks .focus-work span{font-variant-numeric:normal}
+#tab-weeks .focus-row .focus-date{font-size:14px}
+#tab-weeks .m-tile .m-v{white-space:nowrap}
+#tab-weeks .day-main,#tab-weeks .focus-work{min-width:0}
+@media(max-width:420px){
+  #tab-weeks .wk-hd .wk-name{font-size:14px;line-height:1.25}
+  #tab-weeks .wk-hd .wk-mi{font-size:15px}
+  #tab-weeks .wk-sub{font-size:11px}
+}
+@media(max-width:365px){
+  #tab-weeks .wk-hd{grid-template-columns:minmax(0,1fr) 15px;gap:7px}
+  #tab-weeks .wk-hd>div:first-child{grid-column:1/-1}
+  #tab-weeks .wk-hd .wk-mi{display:flex;align-items:baseline;text-align:left}
+  #tab-weeks .wk-hd .wk-mi small{margin:0}
+}
+
+/* Dashboard tab refinements */
+/* Progress: distinguish recent matched effort from the longer pace history. */
+#tab-progress #prog-sub{margin-top:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:var(--in) var(--in) 4px}
+#prog-sub h2{font-size:15px;font-weight:600;line-height:1.2;letter-spacing:-.02em}
+.prog-lead{font:650 clamp(25px,3vw,34px)/1.15 var(--disp);letter-spacing:-.04em;margin:5px 0}
+.prog-lead span{font-size:.67em;letter-spacing:-.025em}
+.prog-caption{font-size:12px;color:var(--muted);line-height:1.4}
+.prog-mini{align-self:end;text-align:center}
+.prog-bars{height:51px;display:flex;position:relative;justify-content:center;gap:2px;background:linear-gradient(transparent calc(50% - .5px),#ffffff45 50%,transparent calc(50% + .5px));margin-bottom:3px;width:clamp(90px,24vw,175px)}
+.prog-bars i{flex:1;max-width:12px;position:relative;top:50%;border-radius:2px;background:var(--muted)}
+.prog-bars .faster{transform:translateY(-100%);background:#86e4bf}
+.prog-bars .slower{background:#f2aac1}
+#prog-sub>:is(.prog-info,.prog-detail,.fold-clip){grid-column:1/-1}
+.prog-info{display:flex;align-items:center;gap:8px;justify-content:space-between;width:100%;font-size:12px;min-height:38px;color:var(--muted);font-weight:500}
+.prog-info .wk-caret{width:13px;height:13px}
+.prog-info[aria-expanded=true] .wk-caret{transform:rotate(180deg)}
+.prog-detail{font-size:13px;line-height:1.45;color:var(--muted);padding:2px 0 10px}
+#tab-progress #read-grid{margin-top:var(--g);grid-template-columns:1fr 1fr 1.5fr}
+#tab-progress #read-grid .read-tile{display:flex;flex-direction:column;grid-row:auto}
+#tab-progress .read-k{font-size:12px;font-weight:550}
+#tab-progress .read-s span{display:block;line-height:1.4;text-wrap:pretty}
+#tab-progress .read-s span:after{content:none}
+#tab-progress .read-v small{font-size:.72em;color:var(--muted);letter-spacing:-.01em}
+#tab-progress .rehearsal .read-v,#tab-progress .rehearsal .read-v small{color:var(--accent-hi)}
+#tab-progress .chart-card{padding-bottom:4px}
+#tab-progress .chart-card .chart-top{align-items:baseline;margin-bottom:6px;gap:5px}
+#tab-progress .chart-top .chart-plain{font-size:12px;line-height:1.4;margin-top:3px}
+#tab-progress .chart-top .pill{border:0;background:none;color:var(--accent-hi);padding:0;font-size:13px;line-height:1.35}
+#tab-progress .chart-card .chart-readout{min-height:0;padding:3px 0 0;margin-bottom:6px;font-size:12px;line-height:1.45;text-wrap:pretty}
+#tab-progress .chart-leg{margin-bottom:6px}
+#tab-progress .chart-card .prog-info{border-top:1px solid var(--border)}
+#tab-progress .blk-card{padding-bottom:3px}
+#tab-progress .blk-dt{margin:0;color:var(--muted)}
+#tab-progress .blk-cards{gap:var(--g)}
+#tab-progress #blk-tbl td small{font-size:11px;line-height:1.4}
+@media(max-width:670px){
+  #tab-progress #read-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #tab-progress #read-grid .read-v{font-size:21px}
+  #tab-progress #read-grid .rehearsal{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+  #tab-progress #read-grid .rehearsal .read-s{margin-top:0;text-align:right}
+  #tab-progress #read-grid .rehearsal .read-v{font-size:18px}
+  #tab-progress .chart-card .sleep-row{order:0;margin:4px 0}
+  #tab-progress #blk-tbl tr{gap:7px;padding-block:11px}
+}
+@media(max-width:370px){
+  #prog-sub h2{font-size:14px}
+  .prog-caption{font-size:11px}
+  .prog-bars{width:80px}
+  #tab-progress #read-grid .rehearsal .read-v{font-size:16px}
+  #tab-progress #read-grid .rehearsal .read-s{font-size:11px}
+}
+#tab-progress .chart-top .pill{box-shadow:none}
+#prog-sub h2{text-wrap:balance}
+@media(min-width:1060px){
+  #tab-progress>.card-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);column-gap:var(--g)}
+  #tab-progress>.card-hero>:is(.sum-kicker,.sum-title){grid-column:1/-1}
+  #tab-progress #prog-sub{margin-top:var(--g);align-content:space-between}
+  #tab-progress .prog-bars{width:115px}
+  #tab-progress .prog-mini{align-self:center}
+  #tab-progress #read-grid{grid-template-columns:1fr 1fr 1.3fr}
+}
+/* Pulse · compact targets, trend context and history rows */
+#tab-pulse .px-next .px-session{flex-wrap:wrap;line-height:1.22}
+#tab-pulse .px-next .px-limits{display:flex;flex-wrap:wrap;gap:3px 14px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#tab-pulse .px-limits span{white-space:nowrap}
+#tab-pulse .px-limits span:first-child{color:#a6d5ff}
+#tab-pulse :is(.px-pair,.px-quick-detail) :is(p,.px-insight) span{display:block;color:var(--muted);margin-block:2px}
+#tab-pulse :is(.px-pair,.px-quick-detail) p strong{color:var(--ink);font-weight:600}
+#tab-pulse :is(.px-pair,.px-quick-detail) .px-insight span{margin-bottom:5px}
+#tab-pulse .px-facts{display:grid;gap:5px;border-left:2px solid #96cafa55;padding-inline-start:10px;margin-block:9px;line-height:1.35;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.px-facts>div{display:flex;gap:6px;justify-content:space-between}
+.px-facts strong{font-weight:600;text-align:right;color:var(--ink)}
+.px-facts small{font-size:12px}
+#tab-pulse .px-dialog .run-plan{margin:14px 0}
+#px-history .ph-hint{display:block;font-size:12px;font-weight:450;color:var(--muted);letter-spacing:0;margin-top:2px}
+#px-history .ph-body summary{padding-block:10px;min-height:62px}
+#px-history .ph-note span{display:block}
+@media(max-width:760px){
+  #tab-pulse .px-next .px-session{font-size:14px;gap:6px}
+  #tab-pulse .px-next{grid-template-columns:minmax(0,auto) minmax(58px,1fr)}
+  #tab-pulse .px-next .px-profile{min-width:0}
+}
+@media(max-width:380px){
+  #tab-pulse .px-facts{font-size:12px}
+  #tab-pulse .px-next .px-limits{gap:2px 9px}
+}
+/* Ventura · align pace and distance, keep cues close to each target */
+#tab-ventura .race-actions :is(#explorer,#race-count){line-height:16px;white-space:nowrap}
+#tab-ventura .race-actions #explorer span{line-height:16px}
+#tab-ventura .phase-nt{line-height:1.35;text-wrap:pretty}
+#tab-ventura :is(.race-subhead,.check-card h3,.check-card dl>div){display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+#tab-ventura .race-subhead{margin-top:16px}
+#tab-ventura .race-subhead h3{font-size:16px;letter-spacing:-.025em}
+#tab-ventura :is(.race-subhead,.check-card h3) span{font:500 12px/1.4 var(--font);color:var(--muted);letter-spacing:0}
+#tab-ventura .cp-card{display:flex;flex-direction:column;align-items:center;text-align:center}
+#tab-ventura .cp-s{color:var(--muted)}
+#tab-ventura .cp-grid{margin-top:8px}
+#tab-ventura .check-grid{margin-top:12px}
+#tab-ventura .check-card h3{font-size:15px;line-height:1.25;letter-spacing:-.02em;margin:0 0 6px;flex-wrap:wrap;gap:2px 8px}
+#tab-ventura .check-card dl{margin:0;font-size:13px;line-height:1.35}
+#tab-ventura .check-card dl>div{padding:5px 0}
+#tab-ventura .check-card dl>div+div{border-top:1px solid var(--border)}
+#tab-ventura .check-card dt{color:var(--muted)}
+#tab-ventura .check-card dd{margin:0;color:var(--accent-hi);white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+#tab-ventura .check-card p{margin:5px 0 0}
+@media(max-width:760px){
+  #tab-ventura .race-actions{display:grid;grid-template-columns:1.2fr 1fr;max-width:420px}
+  #tab-ventura .race-actions :is(#explorer,#race-count){padding-inline:4px}
+  #tab-ventura .phase-grid{grid-template-columns:1fr;gap:0}
+  #tab-ventura .phase-card{display:grid;grid-template-columns:76px 1fr auto;align-items:baseline;gap:1px 8px;padding:9px 0;background:none;box-shadow:none;border-radius:0}
+  #tab-ventura .phase-card+.phase-card{border-top:1px solid var(--border)}
+  #tab-ventura .phase-nm{margin:0;font-size:14px}
+  #tab-ventura .phase-p{font-size:16px;grid-column:3;grid-row:1}
+  #tab-ventura .phase-nt{grid-column:1/-1;margin-top:1px}
+  #tab-ventura .cp-card{padding:9px 4px}
+  #tab-ventura .cp-k{white-space:nowrap}
+  #tab-ventura .check-card{padding:13px}
+  #tab-ventura .chart-top{display:block;position:relative}
+  #tab-ventura .chart-top .chart-h{margin-right:86px}
+  #tab-ventura .chart-top .pill{position:absolute;top:0;right:0}
+  #tab-ventura .chart-plain{font-size:13px;line-height:1.45}
+}
+@media(max-width:365px){
+  #tab-ventura .check-card dl{font-size:12px}
+  #tab-ventura .phase-nm{font-size:13px}
+  #tab-ventura .phase-card{column-gap:5px}
+}
+.px-guide{margin:0 0 12px;font-size:13px;line-height:1.4}
+.px-guide>div{display:grid;grid-template-columns:30% 1fr;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.px-guide dt{color:var(--muted)}
+.px-guide dd{margin:0}
+.px-order{font-size:14px;margin-top:16px}

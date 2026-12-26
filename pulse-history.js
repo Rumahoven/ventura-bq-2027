@@ -65,7 +65,7 @@ window.pulseHistory = function(el,D,patterns) {
     <div class="ph-total"><div class="ph-period"></div><div class="ph-stat"></div></div>
     <div class="ph-body">${sections.map(([id,title,path])=>`
       <details data-part="${id}">
-        <summary aria-expanded="false">${glyph(path)}<span>${title}</span></summary>
+        <summary aria-expanded="false">${glyph(path)}<span>${title}<small class="ph-hint"></small></span></summary>
         <div class="ph-detail"></div>
       </details>`).join('')}
     </div>
@@ -286,7 +286,7 @@ window.pulseHistory = function(el,D,patterns) {
           ${tableHead(['Metric','This week','Prior avg','Change'])}${rows}
         </table>
       </div>
-      <p class="ph-note">Averages use recorded values only. A negative change in pace means faster running.</p>`;
+      <p class="ph-note">Recorded values only · Negative pace change means faster</p>`;
   }
 
   function runMix({months,weeks,runs,miles}) {
@@ -312,7 +312,7 @@ window.pulseHistory = function(el,D,patterns) {
       <section><h4>Miles by month</h4>${months.map((m,i)=>`
         <div class="ph-month"><span>${monthLabel.format(new Date(m+'-01'))}</span>
         <div aria-hidden="true"><i style="width:${100*byMonth[i]/largest}%"></i></div><b>${mi(byMonth[i])}</b></div>`).join('')}</section>
-      </div><p class="ph-note">Only dates in this range count. Runs of 13 miles or more count as long. Shorter speed workouts are identified by name. Heart rate time is estimated from each lap’s average.</p>`;
+      </div><p class="ph-note"><span>Long runs · 13+ mi</span><span>Shorter speed runs · by name</span><span>Heart rate time · estimated from lap averages</span></p>`;
   }
   function bestEfforts({runs}) {
     // With constant pace within each lap, a fastest interval starts or
@@ -353,7 +353,7 @@ window.pulseHistory = function(el,D,patterns) {
     });
     return `<table class="ph-best" aria-label="Best estimated efforts">
       ${tableHead(['Distance','Time','Pace /mi','Date'])}<tbody>${efforts.join('')}</tbody></table>
-      <p class="ph-note">Fastest continuous stretches in this range, estimated from lap pace. Runs with incomplete splits are excluded.</p>`;
+      <p class="ph-note">Fastest continuous stretch · complete laps only</p>`;
   }
 
   function sessionList({quality}) {
@@ -369,7 +369,7 @@ window.pulseHistory = function(el,D,patterns) {
           <td>${pace(r.pace)}</td>
           <td>${r.hr??'—'}<small>${peak?'Max '+peak:'—'}</small></td></tr>`;
       }).join('')}</tbody></table></div>
-      <p class="ph-note">Feet show total climb. Max is the highest heart rate recorded in a lap.</p>`;
+      <p class="ph-note">Feet · total climb &nbsp; Max · highest lap heart rate</p>`;
   }
 
   const panels={compare:comparison,mix:runMix,best:bestEfforts,sessions:sessionList};
@@ -426,6 +426,15 @@ window.pulseHistory = function(el,D,patterns) {
     el.querySelectorAll('[data-weeks]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.weeks)===period));
     chart();
     get('.ph-period').innerHTML=`<b>${periodText(weeks[0].start,D.asof)}</b><span>${n} weeks including this week</span>`;
+    const {runs,quality,miles}=selectedRange;
+    const easyMiles=distance(runs,'easy');
+    const hints={
+      compare:'This week vs. '+Math.min(3,length-1)+' prior weeks',
+      mix:miles?mi(easyMiles)+' mi easy · '+Math.round(easyMiles/miles*100)+'% of miles':'No miles recorded',
+      sessions:quality.filter(r=>r.type==='quality').length+' speed · '+quality.filter(r=>r.type==='long').length+' long',
+      best:'Estimated from recorded laps'
+    };
+    el.querySelectorAll('.ph-body details').forEach(d=>d.querySelector('.ph-hint').textContent=hints[d.dataset.part]);
     get('.ph-stat').innerHTML=stats.map(([name,value])=>`<div>${name}<strong>${value}</strong></div>`).join('');
     el.querySelectorAll('.ph-body details[open]').forEach(d=>updateDetails(d));
   }
@@ -486,7 +495,7 @@ window.pulseHistory = function(el,D,patterns) {
       <div class="bar-dates"><span>${sample[0].label}</span><span>${sample[Math.floor(sample.length/2)].label}</span><span>${sample.at(-1).label}</span></div>
       <div class="bar-key"></div>
     </article>`;
-  }).join('')}</div><p class="bar-foot">Heart rate minutes are estimates based on each lap’s average. Runs of 13 miles or more count as long.</p>`;
+  }).join('')}</div><p class="bar-foot">Long runs · 13+ mi &nbsp; Heart rate time · estimated from lap averages</p>`;
   let selected=-1;
   const picker=patterns.querySelector('.bar-switch');
   const plots=Array.from(patterns.querySelectorAll('.bars'),plot=>dashboardUI.series(plot,inspect));

@@ -21,7 +21,6 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
   const heading = (name,label)=>`<h2>${label}</h2>`;
   const clock = sec=>fmtPace(Math.round(sec));
   const units = n=>Math.round(n*100)/100;
-  const readable = text=>esc(planEnglish(text));
   const cur = curIdx;
   let goal=10000;
   try { goal=Number(localStorage.venturaGoal)||goal; } catch {}
@@ -105,21 +104,18 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
   }
   function workout(){
     if(!next) return `<div class="px-row">${heading('flag','Race week')}</div><h3>End of the plan</h3><p>See how your runs compared with your goal below.</p>`;
-    const isLong=next.kind==='long';
-    const title=next.kind==='race'?'Marathon':isLong?'Long run':'Intervals';
-    const instruction=next.kind==='race'?'Ojai to Ventura':planEnglish(next.title).split(' · ')[1] || planEnglish(next.title);
-    const caps=Array.from(next.detail.matchAll(/HR <= (\d+)/g),m=>m[1]);
-    const cap=caps.length===1?caps[0]:null;
-    const limits=next.kind==='race'?'Stay at or below 164 bpm early, then aim for 162–166 bpm on the bike path. ':
-      caps.length===2?'Keep the first seven fast miles at or below 165 bpm and the next seven at or below 166. ':
-      cap?'Stay at or below <strong>'+cap+' bpm</strong>. ':'';
-    const fuel=next.detail.match(/(\d+(?:–\d+)?) g\/h/i)?.[1];
+    const {name,cue,rows}=workoutPlan(next);
+    const cap=rows.find(r=>['Heart rate','Fast miles'].includes(r.label))?.value;
+    const fuel=rows.find(r=>r.label==='Carbs')?.value;
+    const limits=[cap&&!cue.includes(cap)?cap:'',fuel?'Carbs · '+fuel:''].filter(Boolean);
+    if(next.kind==='race') limits.unshift('Start ≤164 bpm','Bike path 162–166 bpm');
+    if(next.kind==='long' && name==='Race rehearsal') limits.unshift('Out ≤165 bpm','Back ≤166 bpm');
     const steps=profile(next);
     return `<div class="px-row"><h2>${runMark()}${next.date===TODAY_ISO?'Today’s workout':'Next key workout'}</h2><span class="px-date${next.date===TODAY_ISO?' px-short':''}">${dayLabel(next.date)}</span></div>
-      <div class="px-session"><b>${next.mi}<small> mi</small></b> ${title}</div>
-      <p>${esc(instruction)}</p>
-      ${steps || `<p class="px-plain">${readable(next.detail)}</p>`}
-      <div class="px-note">${limits}${fuel?'<span class="road-wide">Aim for </span><strong>'+fuel+' g</strong> of carbs per hour.':next.kind==='quality'?'Recover with an easy jog between repeats.':''}</div>
+      <div class="px-session"><b>${next.mi}<small> mi</small></b> ${esc(name)}</div>
+      <p>${esc(cue)}</p>
+      ${steps}
+      ${limits.length?`<div class="px-note px-limits">${limits.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}
       <button class="px-link" data-info="session" aria-label="Workout details"><span>Workout details</span> ${icon('next')}</button>`;
   }
 
@@ -128,18 +124,18 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
     return `<article class="px-card px-easy" id="easy-trend" tabindex="-1">
         <div class="px-row">${heading('trend','Easy pace at the same effort')}${pill('easy','How easy runs are compared')}</div>
         <h3>${easy.delta===null?'More runs needed':easy.delta===0?'Steady pace':'<b>'+Math.abs(easy.delta)+' sec</b> '+direction+' per mile'}</h3>
-        <p>${easy.delta===null?easy.summary:easy.delta===0?'The middle pace change was zero after adjusting for hills.':`${count} of ${easy.n} matched easy efforts were ${direction} at the same heart rate, after adjusting for hills.`}</p>
+        <p>${easy.delta===null?easy.summary:easy.delta===0?'The middle pace change was zero after adjusting for hills.':`<strong>${count} of ${easy.n}</strong> pairs ${direction}<span>Same bpm · hill-adjusted</span>`}</p>
         <div class="px-legend"><span>Last 28 days</span><span>Previous 28 days</span></div>
         <div id="px-easy-chart"></div>
-        <div class="px-insight">${easy.delta>0?'Keep easy runs at the planned heart rate. Repeat a familiar route to see if the gap closes.':easy.delta==null?'Run a familiar route at an easy effort with heart rate recorded.':'Keep the same easy effort on a familiar route and check whether the pace holds.'}</div>
+        <div class="px-insight">${easy.delta>0?'Use the same route and heart rate to check for improvement.':easy.delta==null?'Record heart rate on a familiar easy run.':'Repeat your route at the same effort to check your pace.'}</div>
       </article>
       <article class="px-card px-mp" id="race-trend" tabindex="-1">
         <div class="px-row">${heading('heart','Heart rate near race pace')}${pill('mp','How fast stretches are selected')}</div>
         <h3>${latest?`<b>${latest.hr} bpm</b> ${diff===0?'on race target':Math.abs(diff)+(diff>0?' above':' below')+' race target'}`:'Waiting for a longer effort'}</h3>
-        <p>${latest?`On ${fmtMD(latest.date)}, you ran ${latest.mi} miles at ${clock(latest.pace)}/mi after adjusting for hills.`:mp.summary}</p>
+        <p>${latest?`<strong>${latest.mi} mi · ${clock(latest.pace)}/mi</strong><span>${fmtMD(latest.date)} · hill-adjusted</span>`:mp.summary}</p>
         <div class="px-legend"><span>Fast stretches</span><span>Race target · 166 bpm</span></div>
         <div id="px-mp-chart"></div>
-        <div class="px-insight">${latest&&mp.best.under?`Your longest stretch at or below 166 bpm was <strong>${mp.best.under} mi</strong> on ${fmtMD(mp.best.date)}. `:''}${latest&&diff>0?'Ease off if you go over the target for your next workout.':'Compare how long you can stay within the limit as the fast stretches get longer.'}</div>
+        <div class="px-insight">${latest&&mp.best.under?`<strong>${mp.best.under} mi · ${fmtMD(mp.best.date)}</strong><span>Longest at ≤166 bpm</span>`:''}${latest&&diff>0?'Ease off above your workout limit.':'Track miles within the limit as efforts get longer.'}</div>
       </article>`;
   }
 
@@ -164,7 +160,7 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
         <span></span>${icon('down')}
       </div></div><div id="px-review-content"></div></article>`:''}
     <article class="px-card px-rest"><div class="px-row">${heading('sleep','Sleep and recovery')}${pill('rest','How recovery trends are calculated')}</div>
-      <p>Your last seven nights compared with the previous four weeks.</p>
+      <p>Last 7 nights vs. previous 28</p>
       ${pulseRecovery(D)}</article>
     <article class="px-card" id="px-history"></article>
     <dialog class="px-dialog"><div class="px-row"><h2 id="px-topic"></h2><button class="px-close" aria-label="Close">${icon('close')}</button></div><div class="px-dialog-body"></div></dialog>`;
@@ -231,7 +227,7 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
       buttons[i].tabIndex=0;
       buttons[i].setAttribute('aria-pressed','true');
       highlighted=i;
-      el.lastElementChild.textContent=buttons[i].getAttribute('aria-label');
+      el.lastElementChild.textContent=buttons[i].getAttribute('aria-label').replaceAll(' bpm',' bpm').replaceAll(' mi ',' mi ');
     }
     highlight(points.length-1);
   }
@@ -252,17 +248,19 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
     const hit=check?.hit, count=rows.length;
     let note='';
     const monitored=check && check.cap && check.work.every(s=>s[2]>0);
+    const fact=(label,value)=>`<div><span>${label}</span><strong>${value}</strong></div>`;
     if(check){
-      note=`${hit} of ${count} repeats hit the planned pace of ${clock(check.fast)}–${clock(check.slow)}/mi.`;
-      if(monitored && !check.over) note+=' All repeats were within the planned heart rate limit.';
-      if(monitored && check.over) note+=` ${check.over===count?'Every repeat':check.over+' of '+count+' repeats'} averaged above the ${check.cap} bpm limit.`;
-      if(monitored && check.over) note+=' Start the next set at the slower end of its target range.';
+      note=fact('On pace',hit+' of '+count+' repeats')+fact('Target',clock(check.fast)+'–'+clock(check.slow)+'/mi');
+      if(monitored) note+=fact('At or below '+check.cap+' bpm',(count-check.over)+' of '+count+' repeats');
+      if(monitored && check.over) note+='<small>Start at the slower end of your pace range.</small>';
     } else if(effort.length){
       const longest=effort.reduce((a,b)=>a.mi>b.mi?a:b);
-      note=`In the longest fast stretch, you held ${longest.under} of ${longest.mi} miles in a row at or below the 166 bpm race target.`;
-      if(longest.drift!=null) note+=' Heart rate '+(longest.drift?'was '+Math.abs(longest.drift)+' bpm '+(longest.drift>0?'higher':'lower'):'was steady')+' in the second half.';
-    } else if(day && ['long','quality'].includes(day.kind)) note='Planned workout · '+readable(day.title);
-    else note='Review the recorded laps to see how your pace and heart rate changed.';
+      note=fact('Longest fast stretch',longest.mi+' mi')+fact('In a row at ≤166 bpm',longest.under+' mi');
+      if(longest.drift!=null) note+=fact('Second half',longest.drift?Math.abs(longest.drift)+' bpm '+(longest.drift>0?'higher':'lower'):'Steady heart rate');
+    } else if(day && ['long','quality'].includes(day.kind)){
+      const plan=workoutPlan(day);
+      note=fact('Plan',day.mi+' mi · '+esc(plan.name))+fact('Target',esc(plan.cue)||'Easy');
+    } else note='<small>Compare pace and heart rate by lap.</small>';
     const title=check ? check.work.length+' repeats' : day?.kind==='quality'?'Intervals':r.mi>=12?'Long run':'Workout';
     find('.px-choice span').textContent=fmtMD(r.date)+' · '+units(r.mi)+' mi';
     const laps=(check||all);
@@ -272,7 +270,7 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
     ]:[s.startMi+'–'+s.endMi,clock(s.pace),s.hr,s.under+' mi']);
     find('#px-review-content').innerHTML=`
       <div><h3>${title} <span>· ${fmtTime(r.secs)}</span></h3>
-        <p>${note}</p>
+        <div class="px-facts">${note}</div>
         <button class="px-link" data-info="laps">View all laps (${r.splits.length}) ${icon('arrow')}</button></div>
       <div>${table(head,view)}${count>5?'<small>First five shown</small>':''}</div>`;
     labelTables(find('#px-review-content'));
@@ -327,25 +325,40 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
       labelTables(dialog);
       show(trigger);
     }
+    // Compact method notes keep the results and the comparison rules together.
+    function guide(rows){
+      return '<dl class="px-guide">'+rows.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')+'</dl>';
+    }
     switch(trigger.dataset.info){
       case 'easy':
-        open('Comparing easy runs',`<p>We paired days from ${fmtMD(easy.start)}–${fmtMD(D.asof)} with days in the previous four weeks. The laps we compare have the same average heart rate, between 136 and 144 beats per minute. If several laps match, we take the middle pace. Each day counts once.</p>
-          <p>We use laps of at least 0.8 miles from runs of 3.5 to just under 12 miles averaging up to 148 bpm. We leave out sustained fast efforts. Pace estimates account for hills. Heat, weather and fatigue can still affect the comparison.</p>
-          <p>The headline takes the middle change across at least five pairs, so a single unusually slow run has less influence.</p>
-          ${table(['Recent','Pace','Earlier','Pace','Bpm'],easy.points.map(p=>[fmtMD(p.date),clock(p.pace),fmtMD(p.priorDate),clock(p.priorPace),p.hr]))}`);break;
+        open('Comparing easy runs',guide([
+          ['Dates',fmtMD(easy.start)+'–'+fmtMD(D.asof)+' vs. the previous four weeks'],
+          ['Easy runs','3.5 to under 12 mi · 148 bpm average or less · no sustained fast efforts'],
+          ['Lap match','At least 0.8 mi at the same average heart rate, from 136 to 144 bpm'],
+          ['Pace','Adjusted for hills. Each day counts once, using the middle pace if several laps match.'],
+          ['Change','Middle difference across at least five pairs. One slow run has less influence.']
+        ])+table(['Recent','Pace','Earlier','Pace','Bpm'],easy.points.map(p=>[fmtMD(p.date),clock(p.pace),fmtMD(p.priorDate),clock(p.priorPace),p.hr]))+
+        '<p>Heat, weather and fatigue can still affect pace.</p>');break;
       case 'mp':
-        open('Effort near race pace',`<p>On runs of 12 miles or more, we look for stretches of at least 3 miles averaging 6:35/mi or faster after adjusting for hills. Laps shorter than 0.4 miles or slower than 6:45/mi break a stretch.</p>
-          <p>Each dot is a stretch in date order. The 166 bpm target comes from the race plan. Individual workouts may have a lower limit. “Within limit” is the longest continuous distance averaging 6:35/mi or faster with each lap at or below 166 beats per minute. Your current race goal is ${find('#px-pace').textContent} per mile.</p>
-          ${table(['Date','Miles','Pace','Bpm','Within limit'],mp.points.slice().reverse().map(p=>[fmtMD(p.date),p.mi,clock(p.pace),p.hr,p.under+' mi']))}`);break;
+        open('Effort near race pace',guide([
+          ['Race goal',find('#px-pace').textContent+' per mile · 166 bpm max. Some workouts have lower limits.'],
+          ['Each dot','One stretch of 3+ mi on a run of 12+ mi, in date order'],
+          ['Pace','6:35/mi or faster on average, adjusted for hills'],
+          ['Breaks','Laps under 0.4 mi or slower than 6:45/mi end a stretch.'],
+          ['Within limit','Longest stretch averaging 6:35/mi or faster with every lap at 166 bpm or less']
+        ])+table(['Date','Miles','Pace','Bpm','Within limit'],mp.points.slice().reverse().map(p=>[fmtMD(p.date),p.mi,clock(p.pace),p.hr,p.under+' mi'])));break;
       case 'rest':
-        open('Reading your recovery trends',`<p>Each line shows the last 35 nights. The large number is the middle reading from the last seven nights. The dashed line shows the middle reading from the 28 nights before that.</p>
-        <p>Overnight heart rate is your average beats per minute while asleep. Heart rate variability (HRV) measures how much the time between beats changes, in milliseconds.</p>
-        <p>Watch for changes that last several nights. If your sleeping heart rate rises while variability falls, check how you feel before a hard session. A single reading cannot tell you how well you recovered.</p>
-        <p>Gaps are missing nights. Comparisons need at least four recent nights and 14 earlier nights.</p>`);break;
+        open('Reading your recovery trends',guide([
+          ['Trend','Last 35 nights · gaps mean missing readings'],
+          ['Large number','Middle reading over the last 7 nights · at least 4 needed'],
+          ['Dashed line','Middle reading over the previous 28 nights · at least 14 needed'],
+          ['Heart rate','Average beats per minute while asleep'],
+          ['Variability','How much the time between beats changes, in milliseconds (HRV)']
+        ])+'<p>Look for changes over several nights. If your sleeping heart rate rises while variability falls, check how you feel before a hard session.</p>');break;
       case 'session':{
         const phases=sessions.steps(next);
         open(dayLabel(next.date)+' · '+next.mi+' miles',`
-          ${profile(next,'workout-detail-fill')}<p>${readable(next.detail)}</p>${phases.length?table(['Stage',next.kind==='quality'?'Work or rest':'Distance','Pace'],phases.map(s=>[s.name,s.label,s.target])):''}
+          ${profile(next,'workout-detail-fill')}${dayDetails({day:next})}${phases.length?'<h3 class="px-order">In running order</h3>'+table(['Stage',next.kind==='quality'?'Work or rest':'Distance','Pace'],phases.map(s=>[s.name,s.label,s.target])):''}
           <p>${next.kind==='quality'?'Repeats shown between your warm-up and cool-down. ':''}From your Ventura training plan.</p>`); break;
       }
       case 'laps':

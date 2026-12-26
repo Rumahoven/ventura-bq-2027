@@ -177,6 +177,11 @@ const upcomingRuns = allWeeks.flatMap(({m})=>m.matched)
   .filter(x=>!x.run && x.day.date>=TODAY_ISO && x.day.kind!=='rest').map(x=>x.day);
 
 // ── Render Tab 1: Weekly Summary ──
+// Keep values and their units together as the target line wraps.
+function cueLine(value) {
+  return esc(value).replace(/ (bpm|mi|g|sec|min|km)\b/g, '\u00a0$1');
+}
+
 function renderSummary() {
   const {w, m} = curWk;
   const isPre = TODAY_ISO < m.start;
@@ -244,14 +249,14 @@ function renderSummary() {
     return `<div class="focus-item ${logged?'logged':up?'upcoming':''}">
       <button class="focus-row" aria-expanded="false" type="button" data-focus="${items.indexOf(x)}">
         <span class="focus-date">${fmtDOW(day.date)}<small>${status}</small></span>
-        <span class="focus-work"><strong>${esc(name)}</strong><span>${logged?'Target · ':''}${esc(targets.join(' · '))}</span>${carbs?`<span>Carbs · ${esc(carbs)}</span>`:''}</span>
+        <span class="focus-work"><strong>${esc(name)}</strong><span>${logged?'Target ':''}${cueLine(targets.join(' · '))}</span>${carbs?`<span>Carbs · ${cueLine(carbs)}</span>`:''}</span>
         <span class="focus-total">${day.mi} <small>mi</small>${profile}</span>
         <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>
       </button>
       <div class="focus-more day-splits" hidden></div>
     </div>`;
   }
-  focus.innerHTML=`${next?`<section><h3>${nextDay.date===TODAY_ISO?'Today’s run':'Next run'}<small>${fmtMD(nextDay.date)}</small></h3>${target(next)}</section>`:''}
+  focus.innerHTML=`${next?`<section><h3>Next workout<small>${fmtMD(nextDay.date)}</small></h3>${target(next)}</section>`:''}
     <section><h3>This week’s focus<small>${doneKeys} of ${nAnchor} logged</small></h3>
     ${keys.map(target).join('')}
     ${w.n===11?'<div class="focus-note">Thu–Sat · Carb loading · 8–10 g/kg daily</div>':''}
@@ -437,7 +442,7 @@ function weekBody(idx) {
       <button type="button" class="day-btn" ${expandable?`data-run-toggle aria-expanded="false" ${hasSplits?'data-split-toggle="1"':''}`:'disabled'}>
         <span class="day-date">${fmtDOW(d.date)}<small>${fmtMD(d.date)}</small></span>
         <span class="day-main"><span class="day-title">${r?'<svg class="ic" aria-label="Completed"><use href="#i-check"/></svg>':''}${esc(name)}</span>
-          ${sub?`<span class="day-detail">${esc(sub)}</span>`:''}
+          ${sub?`<span class="day-detail">${cueLine(sub)}</span>`:''}
           ${blocks.length&&!r?`<span class="run-profile" aria-hidden="true">${blocks.map(type=>`<i class="${type}"></i>`).join('')}</span>`:''}
         </span>
         <span class="day-mi num">${miles?miles+' <small>mi</small>':''}</span>
@@ -448,7 +453,8 @@ function weekBody(idx) {
   }).join('');
   return `<div class="day-list">${daysHtml}</div>
     <button class="week-purpose" type="button" data-purpose aria-expanded="false">Week focus<svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
-    <div class="week-why" hidden>${esc(weekFocus(w))}${w.note?' '+cleanCopy(w.note):''}</div>
+    <div class="week-why" hidden>${w.note?`<strong>${cleanCopy(w.note)}</strong>`:''}
+      <ul>${weekFocus(w).replace(/\. (?=[A-Z])/g,'.\n').split('\n').map(sentence=>`<li>${esc(sentence)}</li>`).join('')}</ul></div>
     <button class="copy-btn" type="button" data-copy-wk="${idx}">Copy TikTok summary</button>`;
 }
 
@@ -462,8 +468,8 @@ function renderWeekCard(item, idx, startOpen) {
     <article class="wk-card ${isCur ? 'is-cur' : ''} ${startOpen ? 'open' : ''}">
       <button class="wk-hd" type="button" data-wk-toggle="${w.n}" aria-expanded="${startOpen}">
         <div>
-          <div class="wk-hd-top"><span class="wk-name">Week ${w.n} · ${esc(weekTitle(w))}</span>${badge}</div>
-          <div class="wk-sub">${fmtMD(m.start)} – ${fmtMD(m.end)}</div>
+          <div class="wk-hd-top"><span class="wk-name">Week ${w.n} · ${esc(weekTitle(w))}</span></div>
+          <div class="wk-sub">${badge}<span>${fmtMD(m.start)} – ${fmtMD(m.end)}</span></div>
         </div>
         <div class="wk-mi num">${m.doneMi > 0 ? `${m.doneMi.toFixed(1)} / ` : ''}${Number(m.planMi.toFixed(1))} mi<small>${Number(m.qualMi.toFixed(1))} mi in key runs</small></div>
         <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>
@@ -579,31 +585,45 @@ function renderProgress() {
 
   const under166 = mpEfforts.filter(x => x.hr <= 166);
   const thrMi = kmPaceToMi(D.fitness.thr);
-  const fitMsg = lastLoad?.[4] ? `${loadLabel} · ${lastLoad[4]}` : loadLabel;
-
   const matched = trainingAnalysis().easy;
-  $('#prog-sub').textContent = matched.delta == null
-    ? 'Your next race rehearsal calls for 14 miles at marathon pace. Keep your average heart rate at or below 166 beats per minute.'
-    : (matched.delta === 0 ? 'Your easy pace held steady' : `You ran ${Math.abs(matched.delta)} seconds per mile ${matched.delta>0?'slower':'faster'}`) +
-      ` at the same heart rate over the last four weeks compared with the four before. Pulse shows the ${matched.n} pairs of runs behind that comparison.`;
+  const {delta,points,n}=matched;
+  const direction=delta>0?'slower':delta<0?'faster':'unchanged';
+  const scale=Math.max(1,...points.map(p=>Math.abs(p.delta)));
+  const matches=points.filter(p=>Math.sign(p.delta)===Math.sign(delta)).length;
+  $('#prog-sub').innerHTML=`
+    <div class="prog-line"><h2>Easy pace at the same heart rate</h2>
+      <div class="prog-lead num">${delta==null?'More runs needed':delta===0?'Holding steady':`${Math.abs(delta)} <span>sec/mi ${direction}</span>`}</div>
+      <div class="prog-caption">Last 4 weeks vs. previous 4</div>
+    </div>
+    ${delta==null?`<div class="prog-caption">${n} of 5 pairs</div>`:`<div class="prog-mini">
+      <div class="prog-bars" aria-hidden="true">${points.map(p=>`<i class="${p.delta<0?'faster':p.delta>0?'slower':'steady'}" style="height:${Math.max(4,48*Math.abs(p.delta)/scale)}%"></i>`).join('')}</div>
+      <div class="prog-caption">${matches} of ${n} ${direction}</div>
+    </div>`}
+    <button type="button" class="prog-info" aria-expanded="false">How the runs compare <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+    <div class="prog-detail" hidden>${delta==null?esc(matched.summary):`Each bar pairs two runs at the same heart rate. Above the line is faster, below is slower. The headline is the middle change in pace after adjusting for hills. See all ${n} pairs in Pulse.`}</div>`;
+  const line=s=>s?`<span>${s}</span>`:'';
   $('#read-grid').innerHTML = `
     <div class="read-tile">
       <div class="read-k">${D.fitness.mar ? 'COROS marathon estimate' : 'Last long run'}</div>
-      <div class="read-v num">${D.fitness.mar ? esc(D.fitness.mar) : lastLong ? `${lastLong.mi.toFixed(2)} mi` : '—'}</div>
+      <div class="read-v num">${D.fitness.mar ? esc(D.fitness.mar) : lastLong ? `${lastLong.mi.toFixed(2)} <small>mi</small>` : '—'}</div>
       <div class="read-s num">${D.fitness.mar
-        ? [D.fitness.thr && `Threshold ${thrMi}/mi`, D.fitness.vo2 && `VO2max ${esc(D.fitness.vo2)}`].filter(Boolean).join(' · ')
-        : lastLong ? [fmtMD(lastLong.date), lastLong.pace && `${fmtPace(lastLong.pace)}/mi`, lastLong.hr && `${lastLong.hr} bpm`].filter(Boolean).join(' · ') : 'No runs of 12 mi or more'}</div>
+        ? line(D.fitness.thr && `Threshold ${thrMi}/mi`)+line(D.fitness.vo2 && `VO2max ${esc(D.fitness.vo2)}`)
+        : lastLong ? line(fmtMD(lastLong.date))+line([lastLong.pace && `${fmtPace(lastLong.pace)}/mi`, lastLong.hr && `${lastLong.hr}&nbsp;bpm`].filter(Boolean).join(' · ')) : 'No runs of 12 mi or more'}</div>
     </div>
     <div class="read-tile">
       <div class="read-k">Training load</div>
-      <div class="read-v num">${lastLoad ? `${lastLoad[1]} / ${lastLoad[2]}` : '—'}</div>
-      <div class="read-s"><span>7 days / 6 weeks</span> ${esc(fitMsg)}</div>
+      <div class="read-v num">${lastLoad ? `${lastLoad[1]} <small>/ ${lastLoad[2]}</small>` : '—'}</div>
+      <div class="read-s">${line('7 days / 6 weeks')+line(esc(loadLabel))+line(esc(lastLoad?.[4] || ''))}</div>
     </div>
-    <div class="read-tile">
-      <div class="read-k">Jan 23 practice goal</div>
-      <div class="read-v num" style="color:var(--accent-hi)">14 mi <span>at 6:24/mi</span></div>
-      <div class="read-s">7 mi at 6:27, then 7 at 6:21 · 166 bpm or less</div>
+    <div class="read-tile rehearsal">
+      <div><div class="read-k">Jan 23 practice</div>
+      <div class="read-v num">14 mi <small>at 6:24/mi</small></div></div>
+      <div class="read-s"><span>7 mi at 6:27 → 7 mi at 6:21</span><span>166 bpm max</span></div>
     </div>`;
+  $('#tab-progress').addEventListener('click',e=>{
+    const button=e.target.closest('.prog-info');
+    if(button) dashboardUI.fold(button,button.parentElement.querySelector('.prog-detail'));
+  });
 
   // Sleep and recovery over the last 30 nights
   const sl = (D.sleep || []).filter(s => s.score > 0).slice(-30);
@@ -616,7 +636,7 @@ function renderProgress() {
     $('#sleep-row').innerHTML = `
       <div class="sl-tile"><div class="sl-k">Avg score</div><div class="sl-v num">${avgScore}</div></div>
       <div class="sl-tile"><div class="sl-k">Avg sleep</div><div class="sl-v num">${fmtHM(avgMins)}</div></div>
-      <div class="sl-tile"><div class="sl-k">Sleeping pulse</div><div class="sl-v num">${avgHR || '—'}</div></div>
+      <div class="sl-tile"><div class="sl-k">Sleeping pulse</div><div class="sl-v num">${avgHR ? avgHR+' bpm':'—'}</div></div>
       <div class="sl-tile"><div class="sl-k">Heart rate variability${lastHrv ? ` · ${fmtMD(lastHrv[0])}` : ''}</div><div class="sl-v num">${lastHrv ? `${lastHrv[1]} ms` : '—'}</div></div>`;
     const vEl = $('#rec-verdict');
     vEl.textContent = `${sl.length} nights · through ${fmtMD(sl[sl.length-1].date)}`;
@@ -632,7 +652,8 @@ function renderProgress() {
         <div class="blk-card ${b.isCurrent ? 'is-cur' : ''}">
           <div class="blk-hd"><span class="blk-nm">${esc(b.name)}</span><span class="pill ${pCls}">${esc(b.outcome.replace('DNS','Did not start'))}</span></div>
           <div class="blk-dt">${fmtMD(b.start)} – ${fmtMD(b.end)} · ${b.weeks} weeks</div>
-          <p class="blk-ap">${esc(planEnglish(b.approach))}</p>
+          <button type="button" class="prog-info" aria-expanded="false">Training approach <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+          <p class="blk-ap prog-detail" hidden>${esc(planEnglish(b.approach))}</p>
         </div>`;
     }).join('');
 
@@ -847,10 +868,10 @@ function updateGoal(secs, save = true) {
   const p4 = (currentSplits.cum[27] - currentSplits.cum[22]) / 4.21875;
 
   const phases = [
-    ['Miles 1–8', 'Ojai Valley', p1, 'Settle into the early climb and the rolling Ojai loop.'],
-    ['Miles 9–17', 'Valley descent', p2, 'Transition from town to the downhill trail.'],
-    ['Miles 18–22', 'Hold Your Form', p3, 'Keep taking gels on schedule as your legs tire.'],
-    ['Miles 23–26.2', 'Into Ventura', p4, 'Follow the trail into downtown Ventura.']
+    ['Miles 1–8', 'Ojai Valley', p1, 'Ease into the climb and rolling loop.'],
+    ['Miles 9–17', 'Valley descent', p2, 'Leave town for the downhill trail.'],
+    ['Miles 18–22', 'Hold your form', p3, 'Keep taking gels as your legs tire.'],
+    ['Miles 23–26.2', 'Into Ventura', p4, 'Follow the trail downtown.']
   ];
   const grid = $('#phase-grid');
   if (!grid.childElementCount) grid.innerHTML = phases.map(([m,n,p,nt]) => `
@@ -879,15 +900,17 @@ function updateGoal(secs, save = true) {
     <div class="cp-card">
       <div class="cp-k">${k}</div>
       <div class="cp-t num" ${idx===5?'style="color:var(--ok)"':''}>${fmtTime(t)}</div>
-      <div class="cp-s num">${idx===5 ? `Exact target · ${fmtPace(avg)}/mi` : 'Cumulative split'}</div>
+      ${idx===5 ? `<div class="cp-s num">${fmtPace(avg)}/mi</div>` : ''}
     </div>`).join('');
   else {
     cps.forEach(([,time],i)=>{
       const display=checkpoints.children[i].querySelector('.cp-t');
       if (display.textContent!==fmtTime(time)) display.textContent=fmtTime(time);
     });
-    checkpoints.lastElementChild.querySelector('.cp-s').textContent='Exact target · '+fmtPace(avg)+'/mi';
+    checkpoints.lastElementChild.querySelector('.cp-s').textContent=fmtPace(avg)+'/mi';
   }
+  const selectedMile = selectedPoints.get('elev-svg');
+  if (selectedMile != null && $('#race-elapsed')) $('#race-elapsed').textContent = fmtTime(currentSplits.cum[selectedMile]);
   $('#goal-slider').setAttribute('aria-valuetext',fmtTime(secs));
 }
 
@@ -948,7 +971,7 @@ function drawElevation(W) {
     $('#el-cur').setAttribute('x1', cx); $('#el-cur').setAttribute('x2', cx); $('#el-cur').setAttribute('opacity', '1');
     $('#el-dot').setAttribute('cx', cx); $('#el-dot').setAttribute('cy', cy); $('#el-dot').setAttribute('opacity', '1');
     const splitT = currentSplits.cum[i] ?? currentSplits.cum[currentSplits.cum.length - 1];
-    $('#elev-readout').innerHTML = `<strong>Mile ${m}</strong> · Altitude <strong>${e.toLocaleString()} ft</strong> · Target elapsed <strong>${fmtTime(splitT)}</strong>`;
+    $('#elev-readout').innerHTML = `<strong>Mile ${m}</strong> · <strong>${e.toLocaleString()} ft</strong> · Target <strong id="race-elapsed">${fmtTime(splitT)}</strong>`;
   });
 }
 

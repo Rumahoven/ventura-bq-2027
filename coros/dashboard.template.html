@@ -11,18 +11,18 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/ventura-touch.png">
 <link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>html{background:#0d0d10;color-scheme:dark}</style>
-<link rel="stylesheet" href="pulse.css?v=13">
+<link rel="stylesheet" href="pulse.css?v=14">
 <link rel="stylesheet" href="pulse-history.css?v=1">
 <script defer src="valley.js?v=3"></script>
 <script defer src="dashboard-motion.js?v=4"></script>
 <script defer src="pulse-language.js?v=3"></script>
-<script defer src="pulse-history.js?v=9"></script>
+<script defer src="pulse-history.js?v=10"></script>
 <script defer src="pulse-data.js?v=3"></script>
 <script defer src="pulse-charts.js?v=8"></script>
 <script defer src="pulse-recovery.js?v=4"></script>
 <script defer src="pulse-analysis.js?v=3"></script>
-<script defer src="pulse-view.js?v=9"></script>
-<script defer src="dashboard.js?v=3"></script>
+<script defer src="pulse-view.js?v=10"></script>
+<script defer src="dashboard.js?v=4"></script>
 </head>
 <body>
 <!--__SPRITE__-->
@@ -106,7 +106,7 @@
     <article class="card card-hero">
       <div class="sum-kicker"><span>Ventura Marathon</span><span class="sep">·</span><span class="dates">Goal 2:46–2:47 · Boston standard 2:55</span></div>
       <h1 class="sum-title" id="prog-head">Training progress</h1>
-      <p style="color:var(--muted);margin-top:6px;max-width:66ch" id="prog-sub"></p>
+      <div id="prog-sub" class="widget"></div>
       <div class="read-grid" id="read-grid"></div>
     </article>
 
@@ -114,8 +114,8 @@
       <article class="chart-card">
         <div class="chart-top">
           <div>
-            <h2 class="chart-h">Your easy pace over time</h2>
-            <p class="chart-plain">The line averages five runs at a time, adjusted for hills. The change compares the first five with the latest five, without matching heart rates.</p>
+            <h2 class="chart-h">Long-term easy pace</h2>
+            <p class="chart-plain">First 5 vs. latest 5 runs · Heart rates vary</p>
           </div>
           <span class="pill" id="ef-verdict">—</span>
         </div>
@@ -123,67 +123,75 @@
         <div class="chart-wrap" id="ef-wrap"></div>
         <div class="chart-leg">
           <span class="leg-i"><span class="leg-dot" style="background:#94a3b8"></span>Pace on flat ground</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--pace)"></span>Rolling average</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--pace)"></span>5-run average</span>
         </div>
+        <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+        <p class="prog-detail" hidden>The line averages five runs at a time, adjusted for hills. The change compares the first five with the latest five, without matching heart rates.</p>
       </article>
 
       <article class="chart-card">
         <div class="chart-top">
           <div>
-            <h2 class="chart-h">Recent vs. usual training</h2>
-            <p class="chart-plain">Higher numbers mean more work. Compare your last week with your six-week trend. Some readings are estimated from runs.</p>
+            <h2 class="chart-h">Training load</h2>
+            <p class="chart-plain">Last 7 days vs. 6 weeks · Includes estimates</p>
           </div>
           <span class="pill" id="load-verdict">—</span>
         </div>
-        <div class="chart-readout num" id="load-readout">Tap a date to compare recent and typical effort</div>
+        <div class="chart-readout num" id="load-readout">Tap a date to compare effort</div>
         <div class="chart-wrap" id="load-wrap"></div>
         <div class="chart-leg">
-          <span class="leg-i"><span class="leg-sw" style="background:var(--accent-hi)"></span>Typical effort (6 weeks)</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--ink)"></span>Recent effort (7 days)</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--accent-hi)"></span>6 weeks</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--ink)"></span>7 days</span>
         </div>
+        <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+        <p class="prog-detail" hidden>Higher numbers mean more work. Compare your last week with your six-week trend. Some readings are estimated from runs.</p>
       </article>
 
       <article class="chart-card">
         <div class="chart-top">
           <div>
-            <h2 class="chart-h">Heart rate during fast running</h2>
-            <p class="chart-plain">Stretches of roughly 3 miles or more at 6:45 per mile or faster, adjusted for hills. The dashed line marks your limit of 166 bpm. Larger dots mean longer stretches.</p>
+            <h2 class="chart-h">Heart rate on fast runs</h2>
+            <p class="chart-plain">About 3+ mi at 6:45/mi or faster · Adjusted for hills</p>
           </div>
           <span class="pill" id="mp-verdict">—</span>
         </div>
-        <div class="chart-readout num" id="mp-readout">Tap or drag any workout to inspect pace and heart rate</div>
+        <div class="chart-readout num" id="mp-readout">Tap a workout for details</div>
         <div class="chart-wrap" id="mp-wrap"></div>
         <div class="chart-leg">
           <span class="leg-i"><span class="leg-dot" style="background:var(--heart)"></span>166 bpm or less</span>
           <span class="leg-i"><span class="leg-dot" style="background:#f1a4bb1f;box-shadow:inset 0 0 0 1.5px var(--heart)"></span>Over 166 bpm</span>
         </div>
+        <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+        <p class="prog-detail" hidden>Stretches of roughly 3 miles or more at 6:45 per mile or faster, adjusted for hills. The dashed line marks your limit of 166 bpm. Larger dots mean longer stretches.</p>
       </article>
 
       <article class="chart-card">
         <div class="chart-top">
           <div>
-            <h2 class="chart-h">Sleep &amp; recovery check</h2>
-            <p class="chart-plain">Sleep scores and overnight heart rate for up to 30 recorded nights.</p>
+            <h2 class="chart-h">Sleep &amp; recovery</h2>
+            <p class="chart-plain">Up to 30 nights · Score and sleeping pulse</p>
           </div>
           <span class="pill" id="rec-verdict">—</span>
         </div>
         <div class="sleep-row" id="sleep-row"></div>
-        <div class="chart-readout num" id="rec-readout">Tap a date to see that night’s sleep</div>
+        <div class="chart-readout num" id="rec-readout">Tap a night for details</div>
         <div class="chart-wrap" id="rec-wrap"></div>
         <div class="chart-leg">
           <span class="leg-i"><span class="leg-sw" style="background:var(--sleep)"></span>Sleep score (0–100)</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--heart)"></span>Overnight heart rate (bpm)</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--heart)"></span>Sleeping pulse (bpm)</span>
         </div>
+        <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+        <p class="prog-detail" hidden>Sleep scores and overnight heart rate for up to 30 recorded nights.</p>
       </article>
     </div>
 
     <article class="card">
       <div class="chart-top" style="margin-bottom:4px">
         <div>
-          <h2 class="chart-h">Training for each marathon</h2>
-          <p class="chart-plain">Compare Chicago, the California International Marathon (CIM) and Ventura as your runs come in.</p>
+          <h2 class="chart-h">Marathon comparison</h2>
+          <p class="chart-plain">CIM = California International Marathon</p>
         </div>
-        <span class="pill pill-now">Live tracker</span>
+
       </div>
       <div class="blk-cards" id="blk-cards"></div>
       <div class="px-compare"><table class="cmp-tbl num" id="blk-tbl"></table></div>
@@ -209,7 +217,7 @@
     <article class="card">
       <div class="goal-head">
         <div>
-          <div class="sum-kicker"><span>Goal finish time</span></div>
+          <div class="sum-kicker"><span>Finish goal</span></div>
           <div class="goal-time num" id="g-fin">2:46:40</div>
         </div>
         <div class="goal-stats">
@@ -239,37 +247,53 @@
     <article class="card">
       <div class="chart-top">
         <div>
-          <h2 class="chart-h">Course elevation &amp; checkpoints</h2>
-          <p class="chart-plain">Respect the +66 ft rise through Mile 8, then run light and quick down the bike path.</p>
+          <h2 class="chart-h">Course elevation</h2>
+          <p class="chart-plain">Mile 8 · Ease up the 66 ft climb. Take quick, light steps on the bike path.</p>
         </div>
         <span class="pill pill-now num">-927 ft net</span>
       </div>
-      <div class="chart-readout num" id="elev-readout">Tap a mile to see elevation and target time</div>
+      <div class="chart-readout num" id="elev-readout">Tap a mile for elevation and time</div>
       <div class="chart-wrap" id="elev-wrap"></div>
+      <div class="race-subhead"><h3>Checkpoints</h3><span>Time from start</span></div>
       <div class="cp-grid" id="cp-grid"></div>
     </article>
 
     <article class="card">
-      <div class="sec-hd" style="padding:0 0 12px">
-        <h2 class="sec-title">Race rehearsal and race day</h2>
-      </div>
+      <h2 class="sec-title">Race rehearsal and race day</h2>
       <div class="check-grid">
-        <div class="check-card">
-          <h4>Jan 23 dress rehearsal (Week 7)</h4>
-          <p>Run 22 miles, including 7 at 6:27 per mile, then 7 at 6:21. Aim for a steady average heart rate of 166 bpm or less. Practice taking 80–90 grams of carbs an hour.</p>
-        </div>
-        <div class="check-card">
-          <h4>Save your quads on Miles 9–17</h4>
-          <p>The bike path drops 830 ft in 9 miles. Take quick steps (180 or more per minute), lean gently from the ankles, and never brake with your heels.</p>
-        </div>
-        <div class="check-card">
-          <h4>When to take gels</h4>
-          <p>One gel 15 minutes before the gun, then every 25–30 minutes (80–90 g carbs/hr). Rehearse exact brand, caffeine, and water timing on every peak long run.</p>
-        </div>
-        <div class="check-card">
-          <h4>Heart rate targets</h4>
-          <p>Stay calm on Miles 1–9 (156–164 bpm). Hold 162–166 bpm down the bike path through Mile 21. Aim for 6:19–6:25 per mile along the flat beach finish.</p>
-        </div>
+        <section class="check-card">
+          <h3>Jan 23 rehearsal <span>Week 7 · 22 mi</span></h3>
+          <dl>
+            <div><dt>First fast 7 mi</dt><dd>6:27/mi</dd></div>
+            <div><dt>Next 7 mi</dt><dd>6:21/mi</dd></div>
+            <div><dt>Average heart rate</dt><dd>166 bpm max</dd></div>
+            <div><dt>Practice fueling</dt><dd>80–90 g carbs/hr</dd></div>
+          </dl>
+        </section>
+        <section class="check-card">
+          <h3>Race effort</h3>
+          <dl>
+            <div><dt>Miles 1–9 · Start easy</dt><dd>156–164 bpm</dd></div>
+            <div><dt>Bike path to mile 21</dt><dd>162–166 bpm</dd></div>
+            <div><dt>Flat beach finish</dt><dd>6:19–6:25/mi</dd></div>
+          </dl>
+        </section>
+        <section class="check-card">
+          <h3>Protect your quads <span>Miles 9–17</span></h3>
+          <dl>
+            <div><dt>Bike path</dt><dd>180+ steps/min</dd></div>
+            <div><dt>Plan estimate</dt><dd>830 ft drop in 9 mi</dd></div>
+          </dl>
+          <p>Lean slightly from the ankles. Avoid braking with your heels.</p>
+        </section>
+        <section class="check-card">
+          <h3>Gel timing <span>80–90 g carbs/hr</span></h3>
+          <dl>
+            <div><dt>First gel</dt><dd>15 min before start</dd></div>
+            <div><dt>Next gels</dt><dd>Every 25–30 min</dd></div>
+          </dl>
+          <p>On every peak long run, practice with the same gels, caffeine and water timing.</p>
+        </section>
       </div>
     </article>
   </section>
