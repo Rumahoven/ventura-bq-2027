@@ -2,11 +2,12 @@
 window.pulseRecovery = function pulseRecovery(D = {}) {
   const end = Date.parse(D.asof);
   if (!Number.isFinite(end)) return '<p>Recovery dates unavailable.</p>';
+  const stamp = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
   const calendar = Array.from({length:35}, (_,i) => {
     const day = new Date(end - (34-i)*86400000);
     return {
       iso:day.toISOString().slice(0,10),
-      label:day.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})
+      label:stamp.format(day)
     };
   });
   function median(values, minimum) {
@@ -93,29 +94,7 @@ window.pulseRecovery = function pulseRecovery(D = {}) {
     </div>`;
   }
 
-  return `<style>
-    .pr35{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));color:var(--muted);font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
-    .pr35-col{min-width:0}
-    .pr35-col+.pr35-col{border-left:1px solid #ffffff1c;padding-left:clamp(14px,2vw,28px)}
-    .pr35-col:not(:last-child){padding-right:clamp(14px,2vw,28px)}
-    .pr35-row,.pr35-value{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
-    .pr35-row{justify-content:space-between;font-size:11px}
-    .pr35-name{font-size:14px;color:#f4f8f8;font-weight:600}
-    .pr35-value{margin-top:8px;align-items:baseline;color:var(--pr-color);font-weight:500}
-    .pr35-value b{color:#f4f8f8;font-size:28px;letter-spacing:-1px;font-weight:600;line-height:1.2}
-    .pr35-value small{font-size:16px;letter-spacing:0;font-weight:500}
-    .pr35-trace,.pr35-empty{height:78px;position:relative;margin:10px 0 5px}
-    .pr35-empty{display:grid;place-items:center}
-    .pr35-trace svg{display:block;width:100%;height:100%;color:var(--pr-color)}
-    .pr35-trace i{position:absolute;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:var(--pr-color);box-shadow:0 0 0 2px #121314;pointer-events:none}
-    .pr35-key::before{content:"";display:inline-block;vertical-align:middle;border-top:1px dashed var(--muted);width:13px;margin-right:5px}
-    .pr35-sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
-    @media(max-width:769px){
-      .pr35{grid-template-columns:1fr}
-      .pr35-col+.pr35-col{border:none;border-top:1px solid #ffffff1c;padding:18px 0 0;margin-top:18px}
-      .pr35-col:not(:last-child){padding-right:0}
-    }
-  </style><div class="pr35">
+  return `<div class="pr35">
     ${column('sleep','Sleep duration','var(--sleep)',d=>sleep.get(d)?.mins,'min')}
     ${column('heart','Overnight heart rate','var(--heart)',d=>sleep.get(d)?.hrAvg,'bpm')}
     ${column('hrv','Heart rate variability','var(--variability)',d=>hrv.get(d),'ms')}

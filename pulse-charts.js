@@ -1,5 +1,15 @@
 (() => {
   let instance = 0;
+  let weekday, fullDate;
+  const bySnapshot=new WeakMap();
+  function milesByDate(data) {
+    if (!bySnapshot.has(data)) {
+      const daily=new Map();
+      for (const run of data.runs) daily.set(run.date,(daily.get(run.date)||0)+run.mi);
+      bySnapshot.set(data,daily);
+    }
+    return bySnapshot.get(data);
+  }
 
   // Monotone cubic Hermite interpolation. A horizontal tangent at a rest
   // day keeps the cumulative total flat instead of drawing phantom miles.
@@ -19,15 +29,17 @@
 
   window.pulseWeekChart = function(el, D, week) {
     const id = 'pwc-' + ++instance;
+    weekday ??= new Intl.DateTimeFormat('en-US',{weekday:'short',timeZone:'UTC'});
+    fullDate ??= new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
+    const daily=milesByDate(D);
     let total = 0, target = 0;
     const days = week.days.map(day => {
       const date = new Date(day.date+'T00:00:00Z');
-      const short = date.toLocaleDateString('en-US', {weekday:'short', timeZone:'UTC'});
-      const label = date.toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
+      const short = weekday.format(date);
+      const label = fullDate.format(date);
       target += day.mi || 0;
       const done = day.date <= D.asof;
-      const runs = done ? D.runs.filter(r => r.date === day.date) : [];
-      const logged = runs.reduce((sum,r) => sum + r.mi, 0);
+      const logged = done ? (daily.get(day.date)||0) : 0;
       total += logged;
       return {...day, label, short, done, logged, actual:total, target};
     });
@@ -46,43 +58,6 @@
     const current = !!el.closest('.current-week');
     const width = 3*(days.length-1);
     el.innerHTML = `
-      <style>
-        .pwc{--actual:var(--mileage);color:#f4f8f8;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;container-type:inline-size}
-        .pwc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px}
-        .pwc-total{display:flex;align-items:baseline;gap:7px;white-space:nowrap;font-size:17px;font-weight:500;color:var(--muted);letter-spacing:-.035em}
-        .pwc-total b{color:#f4f8f8;font-size:36px;letter-spacing:-.055em;font-weight:600;line-height:1.2}
-        .pwc-legend{display:flex;align-items:center;gap:14px;font-size:11px;color:#c1cbdb}
-        .pwc-legend span{display:flex;align-items:center;gap:6px}
-        .pwc-legend span::before{content:"";width:16px;border-top:2px solid var(--actual)}
-        .pwc-legend span+span::before{border-top:2px dashed var(--planned)}
-        .pwc-status{color:var(--muted);margin-top:3px}
-        .pwc-status b{font-weight:500;color:var(--actual)}
-        .pwc-status .pwc-behind{color:var(--ink)}
-        .pwc-scrub{position:relative;outline-offset:-1px;margin-top:6px;border-radius:4px;padding:25px 14px 34px 31px;touch-action:pan-y pinch-zoom;cursor:crosshair;user-select:none;-webkit-tap-highlight-color:transparent}
-        .pwc-scrub:focus-visible{outline:2px solid var(--actual)}
-        .pwc-plot{height:161px;position:relative;pointer-events:none}
-        .pwc-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-        .pwc-grid{position:absolute;left:0;right:0;border-top:1px solid #badaef16}
-        .pwc-grid span,.pwc-day{position:absolute;font-size:11px;font-weight:400;color:#9aa5b5}
-        .pwc-grid span{right:calc(100% + 12px);transform:translateY(-50%)}
-        .pwc-day{top:calc(100% + 11px);transform:translateX(-50%)}
-        .pwc-day.is-selected{color:var(--actual);font-weight:600}
-        .pwc-guide{position:absolute;bottom:0;border-left:1px dashed #82b4ff6e}
-        .pwc-pin{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--actual);border:1.5px solid #111c2d;box-shadow:0 0 0 5px #82b4ff28,0 0 16px #82b4ff53}
-        .pwc-pin.is-plan{background:#b7c8d1;box-shadow:0 0 0 5px #c5d5e224}
-        .pwc-bubble{position:absolute;bottom:15px;right:0;background:#182945;color:#c1ddff;border:1px solid #345684;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap}
-        .pwc-pin.is-plan .pwc-bubble{background:#202634;border-color:#475a64;color:#e2edf2}
-        .pwc-pop{position:absolute;box-sizing:border-box;max-width:100%;width:222px;padding:10px 12px;color:#b6c6cd;background:#11161ef7;border:1px solid #39474e;box-shadow:0 5px 16px #0003;border-radius:8px;font-size:11px;line-height:1.5}
-        .pwc-pop b{display:block;color:#f4f8f8;font-size:12px;font-weight:600;margin-bottom:3px}
-        .pwc-pop strong{font-weight:500;color:var(--actual)}
-        @container (max-width:375px){
-          .pwc-total b{font-size:30px}.pwc-total{font-size:15px;gap:5px}
-          .pwc-legend{gap:9px;font-size:10px}.pwc-legend span{gap:4px}.pwc-legend span::before{width:12px}
-          .pwc-grid span,.pwc-day{font-size:10px}.pwc-grid span{right:calc(100% + 8px)}
-          .pwc-scrub{padding-left:23px;padding-right:11px}
-        }
-        @container (max-width:295px){.pwc-legend{display:grid;gap:1px}}
-      </style>
       <div class="pwc">
         <div class="pwc-head">
           <div class="pwc-total"><b>${miles(total)}</b> / ${+miles(target)} mi</div>
@@ -148,7 +123,7 @@
       pop.style.left = active<3?'auto':'0';
       pop.style.right = active<3?'0':'auto';
       const title = day.label+' · '+(day.done?miles(day.logged)+' mi logged':'Upcoming');
-      const workout = 'Planned · '+planEnglish(day.title);
+      const workout = day.workout ??= 'Planned · '+planEnglish(day.title);
       const summary = day.done ? miles(amount)+' / '+miles(day.target)+' mi · '+delta(day) : miles(day.target)+' mi planned through '+day.short;
       pop.children[0].textContent = title;
       pop.children[1].textContent = workout;

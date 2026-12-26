@@ -1,9 +1,8 @@
 // Pulse is calculated in the browser from the same snapshot as Weeks.
-window.renderPulse = function renderPulse(){
+window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
   const root = document.getElementById('tab-pulse');
   const find = s => root.querySelector(s);
   const sessions = pulseSessions(D);
-  const {easy,mp} = pulseAnalysis(D);
   const icons = {
     flag:'M5 21V4c5-5 9 4 15 0v10c-6 4-10-5-15 0',
     arrow:'M5 12h14m-6-6 6 6-6 6',
@@ -52,8 +51,10 @@ window.renderPulse = function renderPulse(){
     </button>
   </div>`;
   const start = D.weeks[0].start;
-  const position = day=>Math.max(0,Math.min(100,100*daysBetween(start,day)/daysBetween(start,RACE_DATE)));
-  const recent = D.runs.filter(r=>r.date<=D.asof && daysBetween(r.date,D.asof)<28);
+  const planDays = daysBetween(start,RACE_DATE);
+  const position = day=>Math.max(0,Math.min(100,100*daysBetween(start,day)/planDays));
+  const since = new Date(Date.parse(D.asof)-27*86400000).toISOString().slice(0,10);
+  const recent = D.runs.filter(r=>r.date>=since && r.date<=D.asof);
   const longest = Math.max(...recent.map(r=>r.mi),0);
   const dateTrack = `<span class="race-road">
     <span class="road-line"><span class="road-run" style="width:${position(TODAY_ISO)}%"></span></span>
@@ -230,7 +231,7 @@ window.renderPulse = function renderPulse(){
       buttons[i].tabIndex=0;
       buttons[i].setAttribute('aria-pressed','true');
       highlighted=i;
-      el.lastElementChild.textContent=label(points[i]);
+      el.lastElementChild.textContent=buttons[i].getAttribute('aria-label');
     }
     highlight(points.length-1);
   }

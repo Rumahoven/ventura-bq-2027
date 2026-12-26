@@ -7,7 +7,11 @@ window.pulseHistory = function(el,D,patterns) {
     return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   };
   const dayFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'});
-  const date=d=>dayFormat.format(new Date(d));
+  const dates = new Map();
+  function date(d) {
+    if (!dates.has(d)) dates.set(d,dayFormat.format(new Date(d)));
+    return dates.get(d);
+  }
   const safe = str=>String(str).replaceAll('&','&amp;').replaceAll('<','&lt;');
   const avg = values => {
     const valid = values.filter(Number.isFinite);
@@ -77,29 +81,41 @@ window.pulseHistory = function(el,D,patterns) {
   const monthLabel = new Intl.DateTimeFormat('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
   let selectedRange;
   let matchDays=false;
+  const comparisons={};
   let history;
   function build(n,days=7) {
     const day = 86400000;
     const asOf = new Date(D.asof);
     const monday = +asOf - (asOf.getUTCDay() + 6) % 7 * day;
     const iso = ms => new Date(ms).toISOString().slice(0, 10);
-    const sum = (rows, fn) => rows.reduce((total, row) => total + fn(row), 0);
     function mean(values) {
       const valid = values.filter(value => value > 0);
       return valid.length ? Math.round(sum(valid, x => x) / valid.length) : null;
     }
 
-    return Array.from({length: n}, (_, i) => {
-      const first = monday - (n - 1 - i) * 7 * day;
-      const start = iso(first);
-      const end = iso(Math.min(first + (days-1)*day, +asOf));
-      const label = date(first);
-      const within = date => start <= date && date <= end;
-      const nights = D.sleep.filter(s => within(s.date));
+    // Index once by Monday. A longer training log should not force a
+    // rescan of every run, night's sleep and load value for every week.
+    const firstDay = monday - (n-1)*7*day;
+    const weeks = Array.from({length:n}, (_,i)=>{
+      const first = firstDay + i*7*day;
+      return {start:iso(first), end:iso(Math.min(first+(days-1)*day,+asOf)),
+        label:date(first), sessions:[], nights:[], variability:[]};
+    });
+    const weekOf = d => {
+      const w = weeks[Math.floor((Date.parse(d)-firstDay)/(7*day))];
+      return w && d <= w.end ? w : null;
+    };
+    for (const run of D.runs) weekOf(run.date)?.sessions.push(run);
+    for (const night of D.sleep) weekOf(night.date)?.nights.push(night);
+    for (const [d,value] of D.hrv) weekOf(d)?.variability.push(value);
+    for (const row of D.load) {
+      const w = weekOf(row[0]);
       // Never substitute the build's simulated rows for a COROS observation.
-      const reading = D.load.filter(row => within(row[0]) && row[4] !== 'Bridged').at(-1);
+      if (w && row[4] !== 'Bridged') w.reading = row;
+    }
+    return weeks.map(({start,end,label,sessions,nights,reading,variability})=>{
       const bands = [0, 0, 0, 0, 0];
-      const runs = D.runs.filter(r => within(r.date)).map(r => {
+      const runs = sessions.map(r => {
         // Estimated time by split-average HR, not second-by-second zone time.
         for (const [mi, pace, hr] of r.splits || []) {
           if (mi > 0 && pace > 0 && hr > 0) {
@@ -131,7 +147,7 @@ window.pulseHistory = function(el,D,patterns) {
         loadDate: reading?.[0] ?? null,
         load: reading?.[1] ?? null,
         longLoad: reading?.[2] ?? null,
-        hrv: mean(D.hrv.filter(row => within(row[0])).map(row => row[1])),
+        hrv: mean(variability),
         sleep: mean(nights.map(s => s.mins)),
         heart: mean(nights.map(s=>s.hrAvg)), low: mean(nights.map(s=>s.hrMin)),
         score: mean(nights.map(s => s.score))
@@ -384,7 +400,7 @@ window.pulseHistory = function(el,D,patterns) {
     const host=details.querySelector('.ph-detail');
     const version=key==='compare'?String(matchDays):String(period);
     if (!force && host.dataset.version===version) return;
-    const html=key==='compare'?comparison():(selectedRange.content[key]??=panels[key](selectedRange));
+    const html=key==='compare'?(comparisons[version]??=comparison()):(selectedRange.content[key]??=panels[key](selectedRange));
     const pane=host.querySelector('.ph-pane');
     const offset=pane?.scrollTop || 0;
     if (pane) {

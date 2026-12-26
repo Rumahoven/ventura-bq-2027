@@ -196,12 +196,89 @@ const dashboardUI = (() => {
     active = job;
     motion.done(job.finish);
   }
-  function changeTab() {
-    stopReturn?.();
-    active?.finish();
-    main.style.minHeight = '';
+  // Blend just the panels. The background, header and tab strip stay live.
+  // Keep the previous panel at its exact viewport position while the new
+  // one takes over the document and restores its own scroll offset.
+  const layers = new Map();
+  const canBlend = CSS.supports('mix-blend-mode','plus-lighter') && !!main.animate;
+  function endBlend(keep) {
+    for (const {motion} of layers.values()) motion.cancel();
+    layers.clear();
+    for (const panel of main.querySelectorAll('.departing')) {
+      if (keep?.has(panel)) continue;
+      panel.classList.remove('departing');
+      panel.style.top = '';
+    }
+    if (!keep?.size) main.classList.remove('blending');
   }
-  reduced.addEventListener('change',()=>active?.finish());
+  function changeTab(previous,next,restore,render) {
+    stopReturn?.();
+    const animate = canBlend && !reduced.matches && !document.hidden;
+    const moveFocus = previous.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+    const weights = new Map();
+    if (animate) {
+      // A second tap should continue from the mixture already on screen.
+      // Start at the fully opaque panel only when no switch is in flight.
+      if (!layers.size) weights.set(previous,1);
+      for (const [panel,{motion,from,to}] of layers) {
+        const progress = motion.effect.getComputedTiming().progress ?? 0;
+        const value = from + (to-from)*progress;
+        if (panel !== next && value > .005) weights.set(panel,value);
+      }
+    } else active?.finish();
+    // Measure the live panel before changing layout. Earlier departures
+    // already have a fixed top, including on a quick third or fourth tap.
+    const top = weights.has(previous) ? previous.getBoundingClientRect().top+'px' : '';
+    if (restore) reserve(restore);
+    else main.style.minHeight = '';
+    if (layers.size) endBlend(weights);
+    previous.inert = true;
+    previous.hidden = true;
+    next.hidden = false;
+    next.inert = false;
+    if (top) {
+      previous.style.top = top;
+      previous.classList.add('departing');
+    }
+    main.classList.toggle('blending',weights.size>0);
+    try {
+      render();
+      if (moveFocus) {
+        const title = next.querySelector('h1');
+        if (title) {
+          title.tabIndex = -1;
+          title.focus({preventScroll:true});
+        }
+      }
+      if (!weights.size) return;
+      let remaining = 1;
+      for (const value of weights.values()) remaining -= value;
+      weights.set(next,Math.max(0,remaining));
+      const timing = {duration:190, easing:'cubic-bezier(.32,.08,.32,1)', fill:'both'};
+      for (const [panel,from] of weights) {
+        const to = panel === next ? 1 : 0;
+        const motion = panel.animate([{opacity:from},{opacity:to}],timing);
+        layers.set(panel,{motion,from,to});
+      }
+      // WebKit can queue finish events behind more input. Use the finished
+      // promise and guard against a cancellation from an earlier selection.
+      const final = layers.get(next).motion;
+      const settle = ()=>{
+        if (layers.get(next)?.motion === final) endBlend();
+      };
+      final.finished.then(settle,settle);
+    } catch (error) {
+      endBlend();
+      throw error;
+    }
+  }
+  reduced.addEventListener('change',()=>{
+    active?.finish();
+    if (layers.size) endBlend();
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden && layers.size) endBlend();
+  });
   // Let keyboard navigation reach a newly opened descendant immediately.
   main.addEventListener('focusin',e=>{
     if (active?.clip.contains(e.target) && e.target.matches(':focus-visible')) active.finish();
@@ -238,25 +315,33 @@ const dashboardUI = (() => {
   // native click/keyboard activation, ignoring a drag's trailing click.
   function series(plot, select) {
     const buttons=Array.from(plot.querySelectorAll('button'));
-    let dragged=false;
-    plot.addEventListener('pointerdown',()=>{dragged=false;});
+    let dragged=false, bounds;
+    plot.addEventListener('pointerdown',()=>{dragged=false;bounds=null;});
     inspect(plot,(e,drag)=>{
       if (!drag && e.pointerType!=='mouse') return;
       dragged=!!drag;
-      const box=plot.getBoundingClientRect();
+      const box=drag ? (bounds ??= plot.getBoundingClientRect()) : plot.getBoundingClientRect();
       const i=Math.floor((e.clientX-box.left)*buttons.length/box.width);
       select(Math.max(0,Math.min(i,buttons.length-1)));
     });
-    buttons.forEach((button,i)=>{
-      button.onfocus=()=>{ if (!dragged || button.matches(':focus-visible')) select(i); };
-      button.onclick=e=>{ if (!dragged || !e.detail) select(i); };
-      button.onkeydown=e=>{
-        const target={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:buttons.length-1}[e.key];
-        if (target===undefined) return;
-        e.preventDefault();
-        dragged=false;
-        buttons[target]?.focus({preventScroll:true});
-      };
+    // One set of input handlers per plot, independent of history length.
+    const index = e=>buttons.indexOf(e.target.closest('button'));
+    plot.addEventListener('focusin',e=>{
+      const i=index(e);
+      if (i>=0 && (!dragged || buttons[i].matches(':focus-visible'))) select(i);
+    });
+    plot.addEventListener('click',e=>{
+      const i=index(e);
+      if (i>=0 && (!dragged || !e.detail)) select(i);
+    });
+    plot.addEventListener('keydown',e=>{
+      const i=index(e);
+      if (i<0) return;
+      const target={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:buttons.length-1}[e.key];
+      if (target===undefined) return;
+      e.preventDefault();
+      dragged=false;
+      buttons[target]?.focus({preventScroll:true});
     });
     return buttons;
   }
