@@ -2356,3 +2356,15 @@ body::before{
   #sleep-row b{font-size:15px}
 }
 @media(max-width:360px){.night-head #rec-verdict{font-size:10px}}
+
+/* Fade just the last painted screen. Never blend two translucent panels
+   over the wallpaper or transform a full scroll-length layer. */
+::view-transition{pointer-events:none}
+::view-transition-group(root){animation:none}
+::view-transition-image-pair(root){isolation:isolate}
+::view-transition-new(root){animation:none;mix-blend-mode:normal;opacity:1}
+::view-transition-old(root){
+  z-index:1;mix-blend-mode:normal;
+  animation:leave-tab 210ms cubic-bezier(.25,.1,.25,1) both
+}
+@keyframes leave-tab{from{opacity:1}to{opacity:0}}

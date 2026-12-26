@@ -171,18 +171,29 @@ const dashboardUI = (() => {
     }
   }
 
-  // Keep one live panel at full opacity. Crossfading transparent cards
-  // can expose the fixed wallpaper while mobile browsers swap layers.
-  const tabOrder = Array.from(document.querySelectorAll('.seg-btn[data-tab]'),b=>b.dataset.tab);
-  let glide;
-  function changeTab(previous,next,restore,render) {
+  // Capture only the viewport. Keep the outgoing frame over a fully painted
+  // destination while the document changes height and scroll position.
+  let transition, pending;
+  function switchView(update, immediate) {
+    transition?.skipTransition();
+    pending = update;
+    function commit() {
+      if (pending !== update) return;
+      pending = null;
+      update();
+    }
+    if (immediate || reduced.matches || document.hidden || !document.startViewTransition) return commit();
+    const view = transition = document.startViewTransition(commit);
+    view.ready.catch(() => {}); // A faster tap can supersede this snapshot.
+    view.finished.finally(() => {
+      if (transition === view) transition = null;
+    });
+  }
+  function changeTab(previous,next,render) {
     stopReturn?.();
-    glide?.cancel();
-    glide = null;
     if (springs.size) settleSprings();
     const moveFocus = previous.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
-    if (restore) reserve(restore);
-    else main.style.minHeight = '';
+    reserve();
     previous.inert = true;
     previous.hidden = true;
     next.hidden = false;
@@ -195,18 +206,14 @@ const dashboardUI = (() => {
         title.focus({preventScroll:true});
       }
     }
-    if (reduced.matches || document.hidden || !next.animate) return;
-    const direction = Math.sign(tabOrder.indexOf(next.dataset.panel)-tabOrder.indexOf(previous.dataset.panel));
-    const x = direction * Math.min(16,innerWidth*.03);
-    glide = next.animate([{transform:'translateX('+x+'px)'},{transform:'none'}],
-      {duration:420,easing:'cubic-bezier(.18,.8,.24,1)'});
+    main.style.minHeight = '';
   }
   reduced.addEventListener('change',()=>{
     settleSprings();
-    glide?.cancel();
+    transition?.skipTransition();
   });
   document.addEventListener('visibilitychange',()=>{
-    if (document.hidden) glide?.cancel();
+    if (document.hidden) transition?.skipTransition();
     if (document.hidden && springs.size) settleSprings();
   });
   // Let keyboard navigation reach a newly opened descendant immediately.
@@ -378,5 +385,5 @@ const dashboardUI = (() => {
     };
   }
 
-  return {fold,changeTab,toTop,preserve,reserve,release,inspect,series,range,sheet};
+  return {fold,switchView,changeTab,toTop,preserve,reserve,release,inspect,series,range,sheet};
 })();

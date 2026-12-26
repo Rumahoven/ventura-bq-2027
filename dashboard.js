@@ -70,13 +70,18 @@ function setTab(name, opts = {}) {
     panel.inert = false;
     return showTab(next,opts);
   }
-  if (next === currentTab) return;
-  const from = saveScroll(), y = savedScroll(next);
-  dashboardUI.changeTab($('#tab-'+currentTab),panel,tabOffsets.has(next) ? y : 0,()=>{
-    showTab(next,opts);
-    if (from || y) window.scrollTo({top:y,behavior:'instant'});
-    dashboardUI.release();
-  });
+  dashboardUI.switchView(() => {
+    if (next === currentTab) {
+      if (opts.reselect) dashboardUI.toTop();
+      return;
+    }
+    saveScroll();
+    const y = savedScroll(next);
+    dashboardUI.changeTab($('#tab-'+currentTab),panel,()=>{
+      showTab(next,opts);
+      window.scrollTo({top:y,behavior:'instant'});
+    });
+  }, next === currentTab);
 }
 function showTab(next,opts) {
   currentTab = next;
@@ -101,8 +106,7 @@ function showTab(next,opts) {
   if (next === 'ventura' && !venturaDrawn) { renderVentura(); venturaDrawn = true; }
 }
 tabButtons.forEach(btn => btn.addEventListener('click', () => {
-  if (btn.dataset.tab === currentTab) dashboardUI.toTop();
-  else setTab(btn.dataset.tab);
+  setTab(btn.dataset.tab,{reselect:true});
 }));
 window.addEventListener('pagehide', saveScroll);
 
