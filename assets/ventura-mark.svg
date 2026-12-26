@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Ventura BQ</title>
+  <defs>
+    <linearGradient id="ice" x1=".2" y1=".1" x2=".5" y2=".92">
+      <stop stop-color="#f3f9ff"/>
+      <stop offset="1" stop-color="#b1ddff"/>
+    </linearGradient>
+    <linearGradient id="coast" x1=".12" y1=".83" x2=".88" y2=".14">
+      <stop stop-color="#5384e9"/>
+      <stop offset=".51" stop-color="#80b9ff"/>
+      <stop offset="1" stop-color="#abe7ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#ice)" d="M1 11h15.8L23 31.6Q17.5 35.4 10 37.8Z"/>
+  <circle fill="url(#ice)" cx="30" cy="13.5" r="7.3"/>
+  <path fill="url(#coast)" d="M11.6 42C26 37.6 38 20.3 45 8h18C52 28.5 37.5 48 16.8 57.5Z"/>
+</svg>

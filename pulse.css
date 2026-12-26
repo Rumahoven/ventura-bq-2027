@@ -29,9 +29,8 @@ button{transition:background .18s,color .18s}
 .wrap,.topbar-in{max-width:1300px;padding-inline:max(env(safe-area-inset-left),var(--pad)) max(env(safe-area-inset-right),var(--pad))}
 .wrap{padding-top:0}
 .topbar-in{padding-block:0;height:64px}
-.brand{gap:8px}
-.brand-mark{background:none;box-shadow:none;width:32px;color:var(--accent)}
-.brand-name{font:800 18px var(--disp);letter-spacing:-.04em}
+.brand{gap:7px}
+.brand-name{font:700 18px/1.2 var(--disp);letter-spacing:-.04em}
 .brand-name span{color:var(--muted)}
 .countdown-pill{display:none}
 .sync-pill{font-size:12px;background:none;border:none;color:var(--muted);padding:0;gap:10px}
@@ -475,7 +474,7 @@ button.px-race{
   html{scroll-padding-top:calc(58px + env(safe-area-inset-top))}
   .topbar-in{height:44px}
   .brand{gap:6px}
-  .brand-mark{width:24px}
+  .brand-mark{width:28px;height:28px}
   .brand-name{font-size:15px}
   .today-head{padding:11px 1px 9px}
   .today-head h1,.race-hero h1,#tab-progress .sum-title{font-size:25px;letter-spacing:-.042em}
