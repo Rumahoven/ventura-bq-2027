@@ -192,6 +192,7 @@ function renderSummary() {
   $('#sum-miles').innerHTML = `${m.doneMi.toFixed(1)}<span class="of"> / ${Number(m.planMi.toFixed(1))} mi</span>`;
   $('#sum-sub').textContent = isPre ? 'Starts Monday' : m.doneMi < m.planMi ? (m.planMi-m.doneMi).toFixed(1)+' mi left' : 'Goal reached';
 
+  const dailyPeak=Math.max(1,...m.matched.map(x=>x.run?.mi ?? x.day.mi ?? 0));
   $('#sum-strip').innerHTML = m.matched.map(x => {
     const isK = x.day.kind === 'quality' || x.day.kind === 'key' || x.day.kind === 'long' || x.day.kind === 'race';
     const isToday = x.day.date === TODAY_ISO;
@@ -202,7 +203,9 @@ function renderSummary() {
       x.day.kind === 'rest' ? 'rest' : ''
     ].filter(Boolean).join(' ');
     const miTxt = x.run ? `${x.run.mi.toFixed(1)}` : (x.day.mi ? `${x.day.mi}` : 'Rest');
-    return `<div class="ds-pill ${cls}"><span class="ds-dow">${fmtDOW(x.day.date)}</span><span class="ds-mi num">${miTxt}</span><span class="ds-dot"></span></div>`;
+    const miles=x.run?.mi ?? x.day.mi ?? 0;
+    return `<div class="ds-pill ${cls}" aria-label="${fmtDOW(x.day.date)} · ${miles?miTxt+' miles '+(x.run?'logged':'planned'):'Rest'}">
+      <span class="ds-dow">${fmtDOW(x.day.date)}</span><span class="day-plot" aria-hidden="true">${miles?`<i style="height:${100*miles/dailyPeak}%"></i>`:''}</span><span class="ds-mi num">${miTxt}</span><span class="ds-dot"></span></div>`;
   }).join('');
 
   const nights = (D.sleep || []).filter(s => s.date <= D.asof).reverse();
@@ -487,7 +490,7 @@ function renderWeeks() {
     else active.push({item, idx});
   });
   const totPlan = allWeeks.reduce((a,x) => a + x.m.planMi, 0);
-  $('#sched-meta').textContent = `${totPlan.toFixed(0)} total miles · Auto-matched`;
+  $('#sched-meta').textContent = `${totPlan.toFixed(0)} mi including race · Auto-matched`;
   if (past.length) {
     $('#completed-wrap').hidden = false;
     $('#completed-label').textContent = `Completed weeks (${past.length})`;
@@ -659,7 +662,7 @@ function renderProgress() {
 
     const fmtVal = (b, fn) => b.runs > 0 ? fn(b) : (b.isCurrent ? 'Starts Dec 7' : '—');
     const rows = [
-      ['Total miles', b => b.isCurrent ? `${b.totalMi.toFixed(0)}<small>of ${b.plannedMi.toFixed(0)} planned</small>` : `${b.totalMi.toFixed(0)} mi`],
+      ['Total miles', b => b.isCurrent ? `${b.totalMi.toFixed(0)}<small>of ${b.plannedMi.toFixed(0)} before race</small>` : `${b.totalMi.toFixed(0)} mi`],
       ['Avg miles / week', b => b.isCurrent && !b.runs ? `0.0<small>50.1 plan</small>` : `${b.avgWkMi.toFixed(1)} mi`],
       ['Time running', b => b.runs ? `${b.totalHrs.toFixed(1)} hrs<small>${b.avgWkHrs.toFixed(1)} h/wk</small>` : '—'],
       ['Easy pace on flat ground', b => b.avgEasyPace ? `${fmtPace(b.avgEasyPace)}/mi<small>${b.avgEasyHr} bpm avg</small>` : '—'],
@@ -668,9 +671,18 @@ function renderProgress() {
       ['Race-pace miles per long run', b => b.longCount ? `${b.avgLrMp.toFixed(1)} mi` : '—'],
       ['Race-pace miles in all long runs', b => b.isCurrent ? `${b.lrMpTotal.toFixed(1)}<small>of ${b.plannedLrMp.toFixed(0)} planned</small>` : `${b.lrMpTotal.toFixed(1)} mi`]
     ];
+    // Compare like units within each metric. Pace stays as a time, not a length.
+    const quantities=['totalMi','avgWkMi','totalHrs',null,null,'avgLongMi','avgLrMp','lrMpTotal'];
+    const scales=quantities.map(k=>k?Math.max(0,...blks.map(b=>b[k]||0)):0);
+    function compareCell(b,i,fn) {
+      const value=b[quantities[i]];
+      const show=scales[i]>0 && Number.isFinite(value) && (i!==5&&i!==6 || b.longCount);
+      const track=show?`<span class="block-track" aria-hidden="true"><i style="width:${100*value/scales[i]}%"></i></span>`:'';
+      return `<td class="${b.isCurrent?'cur-col':''}">${track}${fn(b)}</td>`;
+    }
     $('#blk-tbl').innerHTML = `
       <thead><tr><th>Metric</th>${blks.map(b => `<th${b.isCurrent?' style="color:var(--accent-hi)"':''}>${esc(b.name)}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(([lbl, fn]) => `<tr><td>${lbl}</td>${blks.map(b => `<td class="${b.isCurrent?'cur-col':''}">${fn(b)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      <tbody>${rows.map(([lbl, fn],i) => `<tr><td>${lbl}</td>${blks.map(b => compareCell(b,i,fn)).join('')}</tr>`).join('')}</tbody>`;
     labelTables($('#tab-progress'));
   }
 
@@ -873,6 +885,18 @@ function updateGoal(secs, save = true) {
     ['Miles 18–22', 'Hold your form', p3, 'Keep taking gels as your legs tire.'],
     ['Miles 23–26.2', 'Into Ventura', p4, 'Follow the trail downtown.']
   ];
+  // A shared pace scale centred on the selected goal. Each mark represents
+  // one course split. The short final segment uses the same per-mile units.
+  const plot=$('#pace-profile');
+  if(!plot.childElementCount) plot.innerHTML=DIST_STEPS.map(()=>'<i></i>').join('');
+  // Use unrounded pace so rounding at a split doesn't change the shape.
+  MILE_WEIGHTS.forEach((weight,i)=>{
+    const pace=secs*weight/WEIGHT_SUM;
+    const bar=plot.children[i];
+    bar.style.height=Math.min(100,Math.max(0,50+(avg-pace)*5))+'%';
+    bar.classList.toggle('quick',pace<avg);
+    bar.title=(i===26?'Finish':'Mile '+(i+1))+' · '+fmtPace(pace)+'/mi';
+  });
   const grid = $('#phase-grid');
   if (!grid.childElementCount) grid.innerHTML = phases.map(([m,n,p,nt]) => `
     <div class="phase-card">

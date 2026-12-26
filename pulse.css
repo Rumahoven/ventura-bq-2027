@@ -2213,3 +2213,33 @@ body::before{
 .px-guide dt{color:var(--muted)}
 .px-guide dd{margin:0}
 .px-order{font-size:14px;margin-top:16px}
+
+/* Distance and pace marks use the same palette as training history. */
+#tab-weeks .day-plot{display:flex;align-items:flex-end;justify-content:center;height:40px;width:100%;border-bottom:1px solid #ffffff21;background:linear-gradient(transparent 49%,#ffffff10 49% 51%,transparent 51%);margin:3px 0}
+.day-plot i{display:block;width:clamp(12px,4vw,22px);border-radius:4px 4px 1px 1px;background:#76b6ff21;border:1px solid #89c5ffab}
+.done .day-plot i,#pace-profile i{background:linear-gradient(to top,#4283ed,#64aeff 58%,#8bd6ff);border:none}
+#tab-weeks .ds-pill.today .ds-dow{font-weight:650}
+#tab-weeks .week-main .day-strip{gap:0}
+#tab-weeks .week-main .day-strip .ds-mi{font-variant-numeric:tabular-nums}
+#tab-weeks .run-profile i.fast{background:linear-gradient(#a4dfff,#5496ea)}
+#tab-weeks .logged .run-profile i.fast{background:linear-gradient(#98efd1,#48bcac)}
+.prog-bars i.slower{background:linear-gradient(#c76289,#ffadbe)}
+.prog-bars i.faster{background:linear-gradient(#8cf1d3,#39af99)}
+.prog-bars i.steady{transform:translateY(-50%)}
+.block-track{height:5px;background:#ffffff12;border-radius:6px;display:block;margin:6px 0 7px}
+.block-track i{display:block;height:100%;background:linear-gradient(90deg,#407ce0,#85cbff);border-radius:inherit}
+.cur-col .block-track i{background:linear-gradient(90deg,#319e95,#7ce9c2)}
+#blk-tbl{table-layout:fixed;width:100%}
+#blk-tbl th:first-child{width:28%}
+#blk-tbl td{vertical-align:top}
+.pace-overview{margin:18px 0 5px}
+.pace-caption,.pace-axis{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:var(--muted)}
+.pace-caption strong{font-size:14px;color:var(--ink)}
+#pace-profile{height:54px;display:flex;align-items:end;gap:clamp(2px,.65vw,6px);border-bottom:1px solid #ffffff21;position:relative;margin:7px 0 4px}
+#pace-profile:after{content:'';position:absolute;inset:50% 0 auto;border-top:1px dashed #ffffff80;pointer-events:none}
+#pace-profile i{flex:1;border-radius:3px 3px 1px 1px}
+#pace-profile .quick{background:linear-gradient(to top,#258f91,#45c7b6 55%,#89eacb)}
+.pace-axis{display:grid;grid-template-columns:30% 33% 1fr auto}
+.pace-axis span:nth-child(2){transform:translateX(-10px)}
+.pace-axis span:nth-child(3){transform:translateX(-13px)}
+.pace-axis span:last-child{text-align:right}
