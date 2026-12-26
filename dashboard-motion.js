@@ -175,7 +175,8 @@ const dashboardUI = (() => {
   // Keep the previous panel at its exact viewport position while the new
   // one takes over the document and restores its own scroll offset.
   const layers = new Map();
-  const canBlend = CSS.supports('mix-blend-mode','plus-lighter') && !!main.animate;
+  const tabOrder = Array.from(document.querySelectorAll('.seg-btn[data-tab]'),b=>b.dataset.tab);
+  const tabTiming = {duration:420,easing:'cubic-bezier(.28,.10,.22,1)',fill:'both'};
   function endBlend(keep) {
     for (const {motion} of layers.values()) motion.cancel();
     layers.clear();
@@ -187,16 +188,20 @@ const dashboardUI = (() => {
   }
   function changeTab(previous,next,restore,render) {
     stopReturn?.();
-    const animate = canBlend && !reduced.matches && !document.hidden;
+    const animate = main.animate && !reduced.matches && !document.hidden;
     const moveFocus = previous.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
-    const weights = new Map();
+    const weights = new Map(), offsets = new Map();
+    // Use navigation order, since Pulse appears first in the document.
+    const direction = Math.sign(tabOrder.indexOf(next.dataset.panel)-tabOrder.indexOf(previous.dataset.panel));
+    const distance = Math.min(26,innerWidth*.045);
     if (animate) {
       // A second tap should continue from the mixture already on screen.
       // Start at the fully opaque panel only when no switch is in flight.
       if (!layers.size) weights.set(previous,1);
-      for (const [panel,{motion,from,to}] of layers) {
+      for (const [panel,{motion,from,to,x0,x1}] of layers) {
         const progress = motion.effect.getComputedTiming().progress ?? 0;
         const value = from + (to-from)*progress;
+        offsets.set(panel,x0+(x1-x0)*progress);
         if (panel !== next && value > .005) weights.set(panel,value);
       }
     } else settleSprings();
@@ -227,11 +232,15 @@ const dashboardUI = (() => {
       let remaining = 1;
       for (const value of weights.values()) remaining -= value;
       weights.set(next,Math.max(0,remaining));
-      const timing = {duration:190, easing:'cubic-bezier(.32,.08,.32,1)', fill:'both'};
+      // One timeline for the fade and horizontal drift. Preserve both
+      // coordinates on interruption instead of restarting from a tab edge.
+      const frame=(opacity,x)=>({opacity,transform:'translate3d('+x+'px,0,0)'});
       for (const [panel,from] of weights) {
         const to = panel === next ? 1 : 0;
-        const motion = panel.animate([{opacity:from},{opacity:to}],timing);
-        layers.set(panel,{motion,from,to});
+        const x0=offsets.get(panel) ?? (to ? direction*distance : 0);
+        const x1=to ? 0 : -direction*distance*.72;
+        const motion=panel.animate([frame(from,x0),frame(to,x1)],tabTiming);
+        layers.set(panel,{motion,from,to,x0,x1});
       }
       // WebKit can queue finish events behind more input. Use the finished
       // promise and guard against a cancellation from an earlier selection.

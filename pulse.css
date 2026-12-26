@@ -1785,11 +1785,11 @@ body::before{
   content:"";position:absolute;pointer-events:none;top:var(--lip);bottom:var(--lip);
   left:var(--lip);width:var(--tab-width);border-radius:inherit;z-index:-1;
   transform:translateX(calc(100% * var(--tab-index)));
-  transition:transform .36s cubic-bezier(.18,.81,.23,1.05)
+  transition:transform .42s cubic-bezier(.28,.10,.22,1)
 }
 /* The icon and label inherit one color transition. A second transition on
    the icon can start over each time WebKit samples the button's color. */
-:is(.seg-btn,.mob-tab){color:#bdb9bc;transition:color .18s ease}
+:is(.seg-btn,.mob-tab){color:#bdb9bc;transition:color .42s cubic-bezier(.28,.10,.22,1)}
 :is(.seg-btn,.mob-tab).on{color:#fffefa;background:transparent;font-weight:650}
 :is(.seg-btn,.mob-tab).on svg g{stroke-width:2.35}
 @media(min-width:861px){
