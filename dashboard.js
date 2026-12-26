@@ -259,15 +259,6 @@ function buildTikTokCaption(wk, m) {
   return lines.join('\n');
 }
 
-function workoutIcon(kind, done) {
-  if (done) return '#i-check';
-  if (kind === 'race') return '#i-flag';
-  if (kind === 'quality' || kind === 'key') return '#i-bolt';
-  if (kind === 'long') return '#i-mountains';
-  if (kind === 'rest') return '#i-sun-horizon';
-  return '#i-run';
-}
-
 // Keep collapsed weeks and unopened lap tables out of the initial document.
 // Build each branch once, while it is hidden, before measuring its spring.
 function renderLaps(splits) {
@@ -277,49 +268,158 @@ function renderLaps(splits) {
   </table>`;
 }
 
+// Short, scannable prescriptions for this plan. Use the detailed target
+// when the title rounds a pace. Keep actual COROS values separate.
+function workoutPlan(day) {
+  const {title,detail:t='',kind,mi} = day;
+  const rows = [];
+  const add = (label,value,level='') => rows.push({label,value,level});
+  const hr = t.match(/HR (<= )?(\d+(?:–\d+)?)/);
+  const limit = hr ? (hr[1] ? hr[2]+' bpm max' : hr[2]+' bpm') : '';
+  const repeats = t.match(/([\d.]+) mi WU, (\d+) × ([\d.]+ (?:mi|km|min)) @ ([\d:–]+) \((\d+ min) jog @ ([\d:]+)\), ([\d.]+) mi CD/);
+  const burst = t.match(/(\d+) [×x] (\d+(?:–\d+)?)s/);
+  const hills = title.includes('hill sprints');
+  const strides = title.includes('strides');
+  const recovery = title.includes('recovery');
+  const bike = t.match(/(\d+(?:–\d+)?) min (?:easy )?Z1/);
+  const fuel = t.match(/(80(?:–90)?) g\/h/);
+  let name, cue, blocks = [];
+  const intervals = n => Array.from({length:2*n-1},(_,i)=>i%2?'jog':'fast');
+  if (repeats) {
+    const [,warm,n,amount,pace,jog,slow,cool] = repeats;
+    name = n+' × '+amount;
+    cue = pace+'/mi · '+jog+' jog';
+    blocks = intervals(+n);
+    add('Warm up',+warm+' mi');
+    add('Run',name+' at '+pace+'/mi','fast');
+    add('Between repeats',jog+' jog at '+slow+'/mi','jog');
+    add('Cool down',+cool+' mi');
+    if (limit) add('Heart rate',limit);
+    if (t.includes('flattest')) add('Route','Use the flattest stretch');
+    if (t.includes('arrive fresh')) add('Effort','Stay fresh for Saturday');
+    if (t.includes('Pure speed')) add('Effort','Fast but relaxed');
+    if (t.includes('Smooth rhythm')) add('Effort','Smooth and steady');
+  } else if (t.startsWith('Indoor treadmill SWAP') && t.includes('6 × 5m @ 6%')) {
+    name='6 × 5 min'; cue='6% incline · 90 sec jog'; blocks=intervals(6);
+    add('Warm up','10 min at 1–2%, then 5 min easy at 8%');
+    add('Treadmill','6 × 5 min at 6% incline','fast');
+    add('Speed (mph)','7.3 · 7.4 · 7.5 · 7.5 · 7.6 · 7.6');
+    add('Between repeats','90 sec easy jog at 6%','jog');
+    add('Cool down','12 min at 1%');
+    add('Effort','Smooth breathing, no heart rate limit');
+  } else if (kind==='race' && t.includes('Ojai')) {
+    name='Ventura Marathon'; cue='Goal '+t.match(/Goal ([\d:–]+)/)?.[1];
+    add('Miles 1–9','6:28–6:33/mi · 164 bpm max','fast');
+    add('Mile 8 climb','Ease to 6:35–6:42/mi');
+    add('Miles 9–21','6:17–6:22/mi · 166 bpm max','fast');
+    add('Bike path','180+ steps per minute');
+    add('Miles 21–26.2','6:19–6:25/mi along the coast','fast');
+  } else if (kind==='long' && title.includes('@')) {
+    const pace = title.match(/@ ([\d:–]+(?: → [\d:]+)?)/)?.[1];
+    const finish = title.match(/last (\d+) @/);
+    const warm = t.match(/(\d+) (?:mi (?:rolling )?)?easy/);
+    const last = t.match(/, (\d+) easy\./);
+    const fast = title.match(/· (\d+) @/);
+    const pair = t.match(/(\d+) @ ([\d:]+) \(HR <= (\d+)\), (\d+) inbound @ ([\d:]+) \(HR <= (\d+)\)/);
+    const steady = t.match(/(\d+) mi float @ ([\d:]+)/);
+    const sets = title.match(/(\d+) × \(?(\d+)/);
+    if (warm) add('Start',warm[1]+' mi easy'+(t.includes('rolling')?' on rolling hills':''));
+    if (finish) {
+      name='Fast finish';cue='Last '+finish[1]+' mi · '+pace;
+      add('Last '+finish[1]+' mi','Build from '+pace.replace(' → ',' to ')+'/mi','fast');
+      blocks=['easy','easy','build','fast'];
+    } else if (pair) {
+      name='Race rehearsal';cue=pair[1]+' mi at '+pair[2]+' → '+pair[4]+' mi at '+pair[5];
+      add('Out · '+pair[1]+' mi',pair[2]+'/mi · '+pair[3]+' bpm max','fast');
+      add('Back · '+pair[4]+' mi',pair[5]+'/mi · '+pair[6]+' bpm max','fast');
+      blocks=['easy','build','fast','easy'];
+    } else if (sets && steady) {
+      name='Long run · '+sets[1]+' × '+sets[2]+' mi';cue=pace+'/mi';
+      add('Race pace',sets[1]+' × '+sets[2]+' mi at '+pace+'/mi','fast');
+      const each=title.includes('× (');
+      add(each?'After each':'Between sets',steady[1]+' mi at '+steady[2]+'/mi','jog');
+      blocks=['easy',...intervals(+sets[1]),...(each?['jog']:[]),'easy'];
+    } else if (fast) {
+      name='Long run';cue=fast[1]+' mi at '+pace+'/mi';
+      add('Race pace',cue,'fast');
+      if (t.includes('negative split')) add('Return','Run the second half faster');
+      blocks=['easy','fast','easy'];
+    }
+    if (last) add('Finish',last[1]+' mi easy');
+    if (!pair && limit) add('Fast miles',limit);
+    if (t.startsWith('Oceanside')) add('Route','Oceanside Bike Path');
+    if (t.startsWith('Carlsbad')) add('Route','Carlsbad South Coast');
+    if (t.includes('6:30 AM')) add('Start',t.includes('breakfast')?'3:45 am breakfast · 6:30 am run':'6:30 am');
+    if (t.includes('dress rehearsal')) add('Practice','Rehearse your race routine');
+  } else if (kind==='rest') {
+    name=title.includes('travel')?'Travel to Ventura':'Rest day';
+    cue=title.includes('travel')?'Rest · electrolytes':'';
+    if (cue) add('Travel','Stay off your feet and hydrate with electrolytes');
+  } else if (['long','ml','easy'].includes(kind)) {
+    name = hills?'Easy + hills':strides?(title.includes('shakeout')?'Shakeout + strides':'Easy + strides'):
+      recovery?'Recovery + bike':kind==='long'?'Easy long run':title.includes('medium-long')?'Medium-long run':'Easy run';
+    const speed = burst ? burst[1]+' × '+burst[2]+' sec' : '';
+    cue=[speed,limit || (strides?'Relaxed pickups':'')].filter(Boolean).join(' · ');
+    add('Run',mi+' mi '+(recovery?'very easy':'easy'));
+    if (limit) add('Heart rate',limit);
+    if (hills) add('Steep hill',speed+' sprints'+(t.includes('90s')?' · walk 90 sec between':''));
+    if (strides) add('Strides',(speed ? speed+' · ':'')+'Short, relaxed bursts');
+    if (t.includes('0.55')) add('When','With 0.55 mi left');
+    if (t.includes('> 142')) add('Skip strides','If easy running is above 142 bpm');
+    if (title.includes('shakeout')) add('Routine','2 mi easy before strides · early dinner and sleep');
+    if (t.includes('No hill')) add('Skip hills','Save your legs for Saturday');
+    if (t.includes('Carlsbad')) add('Route','Carlsbad or Oceanside');
+    if (bike) add(t.includes('Optional')?'Optional bike':'Easy bike',bike[1]+' min · zone 1'+(t.includes('< 130')?' · under 130 bpm':''));
+    if (t.includes('30–60g')) add('Carbs','30–60 g');
+    if (t.includes('carb-load')) {cue='Start carb loading';add('Carbs','8–10 g per kg of body weight daily');}
+    if (t.includes('Skip Thu')) add('Strength','Skip today');
+  }
+  if (fuel) add('Carbs',fuel[1]+' g per hour');
+  const evening=t.split('PM: ')[1];
+  if (evening) add('Evening',planEnglish(evening).replace(/\.$/,''));
+  if (!name) return {name:planEnglish(title),cue:'',rows:[{label:'Plan',value:planEnglish(t)}],blocks:[]};
+  return {name,cue,rows,blocks};
+}
+
+function dayDetails(x) {
+  const {rows} = workoutPlan(x.day);
+  const laps = x.run?.splits;
+  return `<div class="run-plan"><h4>${x.run?'Planned workout':'Workout steps'}${x.run&&x.day.mi?' · '+x.day.mi+' mi':''}</h4>
+    <dl>${rows.map(({label,value,level})=>`<div class="${level||''}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+    ${laps?.length?`<h4>Recorded laps · ${fmtMD(x.run.date)}</h4>`:''}</div>${laps?.length?renderLaps(laps):''}`;
+}
+
 function weekBody(idx) {
   const {w,m} = allWeeks[idx];
   const daysHtml = m.matched.map((x,day) => {
-    const r = x.run;
-    const isK = x.day.kind === 'quality' || x.day.kind === 'key' || x.day.kind === 'long' || x.day.kind === 'race';
-    const rowCls = r ? 'is-done' : isK ? 'is-key' : '';
-    const hasSplits = r && r.splits && r.splits.length > 0;
-    const pills = [];
-    if (x.status === 'DONE') pills.push('<span class="pill pill-done">Done</span>');
-    if (x.status === 'MOVED') pills.push(`<span class="pill pill-warn">Moved · ${fmtDOW(r.date)}</span>`);
-    if (x.status === 'EXTRA') pills.push('<span class="pill pill-warn">Extra run</span>');
-    if (x.bikes.length) {
-      const bm = x.bikes.reduce((a,b) => a + b.mins, 0);
-      pills.push(`<span class="pill pill-sky">${bm} min easy cycling</span>`);
-    }
-    const rightHtml = r
-      ? `<div class="day-mi num">${r.mi.toFixed(2)} mi</div><div class="day-pace num">${fmtPace(r.pace)}/mi · ${r.hr} bpm</div>`
-      : x.day.mi
-        ? `<div class="day-mi num">${x.day.mi} mi</div><div class="day-pace">${x.day.kind === 'quality' || x.day.kind === 'key' ? 'Intervals' : x.day.kind === 'long' ? 'Long run' : x.day.kind === 'race' ? 'Race' : 'Easy'}</div>`
-        : `<div class="day-mi" style="color:var(--muted)">Rest</div>`;
-    return `
-      <div class="day-row ${rowCls}">
-        <button class="day-btn" type="button" ${hasSplits ? 'data-split-toggle="1" aria-expanded="false"' : 'disabled'}>
-          <div class="day-date">${fmtDOW(x.day.date)}<small>${fmtMD(x.day.date)}</small></div>
-          <div class="day-ic"><svg class="ic" aria-hidden="true"><use href="${workoutIcon(x.day.kind, !!r)}"/></svg></div>
-          <div class="day-main">
-            <div class="day-title">${cleanCopy(x.day.title)}</div>
-            ${x.day.detail ? `<div class="day-detail">${cleanCopy(x.day.detail)}</div>` : ''}
-            ${pills.length ? `<div class="day-badges">${pills.join('')}</div>` : ''}
-          </div>
-          <div class="day-right">${rightHtml}</div>
-        </button>
-        ${hasSplits ? `<div class="day-splits" hidden data-day="${day}"></div>` : ''}
-      </div>`;
+    const r=x.run, d=x.day;
+    const {name,cue,rows,blocks}=workoutPlan(d);
+    const key=['quality','key','long','race'].includes(d.kind);
+    const hasSplits=!!r?.splits?.length;
+    const expandable=hasSplits || rows.some(row=>!['Run','Heart rate'].includes(row.label)) || !!r;
+    const miles=r?r.mi.toFixed(2):d.mi;
+    const status=x.status==='MOVED'?'Moved to '+fmtMD(r.date):x.status==='EXTRA'?'Extra run':'';
+    const bike=x.bikes.reduce((a,b)=>a+b.mins,0);
+    const sub=r?[fmtPace(r.pace)+'/mi',r.hr?r.hr+' bpm':'',status,bike?bike+' min bike':''].filter(Boolean).join(' · '):[cue,bike?bike+' min bike logged':''].filter(Boolean).join(' · ');
+    return `<div class="day-row ${r?'is-done':key?'is-key':''} ${d.date===TODAY_ISO?'run-today':''}">
+      <button type="button" class="day-btn" ${expandable?`data-run-toggle aria-expanded="false" ${hasSplits?'data-split-toggle="1"':''}`:'disabled'}>
+        <span class="day-date">${fmtDOW(d.date)}<small>${fmtMD(d.date)}</small></span>
+        <span class="day-main"><span class="day-title">${r?'<svg class="ic" aria-label="Completed"><use href="#i-check"/></svg>':''}${esc(name)}</span>
+          ${sub?`<span class="day-detail">${esc(sub)}</span>`:''}
+          ${blocks.length&&!r?`<span class="run-profile" aria-hidden="true">${blocks.map(type=>`<i class="${type}"></i>`).join('')}</span>`:''}
+        </span>
+        <span class="day-mi num">${miles?miles+' <small>mi</small>':''}</span>
+        ${expandable?'<svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>':''}
+      </button>
+      ${expandable?`<div class="day-splits" hidden data-day="${day}"></div>`:''}
+    </div>`;
   }).join('');
-  return `
-    <div class="wk-bar">
-      <span class="wk-note">${cleanCopy(w.note || weekFocus(w))}</span>
-      ${m.matched.some(x=>x.run?.splits?.length)?'<small>Tap a completed run for laps</small>':''}
-    </div>
-    <div class="day-list">${daysHtml}</div>
+  return `<div class="day-list">${daysHtml}</div>
+    <button class="week-purpose" type="button" data-purpose aria-expanded="false">Week focus<svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
+    <div class="week-why" hidden>${esc(weekFocus(w))}${w.note?' '+cleanCopy(w.note):''}</div>
     <button class="copy-btn" type="button" data-copy-wk="${idx}">Copy TikTok summary</button>`;
 }
+
 
 function renderWeekCard(item, idx, startOpen) {
   const {w, m} = item;
@@ -331,7 +431,7 @@ function renderWeekCard(item, idx, startOpen) {
       <button class="wk-hd" type="button" data-wk-toggle="${w.n}" aria-expanded="${startOpen}">
         <div>
           <div class="wk-hd-top"><span class="wk-name">Week ${w.n} · ${esc(weekTitle(w))}</span>${badge}</div>
-          <div class="wk-sub">${fmtMD(m.start)} – ${fmtMD(m.end)}${isCur?'':' · '+esc(weekFocus(w))}</div>
+          <div class="wk-sub">${fmtMD(m.start)} – ${fmtMD(m.end)}</div>
         </div>
         <div class="wk-mi num">${m.doneMi > 0 ? `${m.doneMi.toFixed(1)} / ` : ''}${Number(m.planMi.toFixed(1))} mi<small>${Number(m.qualMi.toFixed(1))} mi in key runs</small></div>
         <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>
@@ -368,13 +468,18 @@ function renderWeeks() {
       dashboardUI.fold(wkBtn,body);
       return;
     }
-    const spBtn = e.target.closest('[data-split-toggle]');
+    const purpose = e.target.closest('[data-purpose]');
+    if (purpose) {
+      dashboardUI.fold(purpose,purpose.closest('.wk-body').querySelector('.week-why'));
+      return;
+    }
+    const spBtn = e.target.closest('[data-run-toggle]');
     if (spBtn) {
       const sp = spBtn.closest('.day-row').querySelector('.day-splits');
       if (!sp) return;
       if (!sp.childElementCount) {
         const week = allWeeks[Number(sp.closest('.wk-body').dataset.index)];
-        sp.innerHTML = renderLaps(week.m.matched[Number(sp.dataset.day)].run.splits);
+        sp.innerHTML = dayDetails(week.m.matched[Number(sp.dataset.day)]);
         labelTables(sp);
       }
       dashboardUI.fold(spBtn,sp);
