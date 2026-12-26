@@ -209,7 +209,6 @@ const dashboardUI = (() => {
       panel.classList.remove('departing');
       panel.style.top = '';
     }
-    if (!keep?.size) main.classList.remove('blending');
   }
   function changeTab(previous,next,restore,render) {
     stopReturn?.();
@@ -240,7 +239,6 @@ const dashboardUI = (() => {
       previous.style.top = top;
       previous.classList.add('departing');
     }
-    main.classList.toggle('blending',weights.size>0);
     try {
       render();
       if (moveFocus) {

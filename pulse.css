@@ -808,10 +808,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
     border-radius:999px;
     display:grid;
     place-items:center;
-    transition:background .16s ease, color .16s ease;
   }
-  .mob-tab.on{color:var(--ink)}
-  .mob-tab.on .mob-ic-pill{background:var(--accent-soft);color:var(--accent)}
 }
 
 @media(max-width:440px){
@@ -868,14 +865,13 @@ button:focus-visible,select:focus-visible,summary:focus-visible,.px-choice:focus
 button{transition:background .18s,color .18s}
 .wrap,.topbar-in,#main>[data-panel][hidden]{max-width:1300px;padding-inline:max(env(safe-area-inset-left),var(--pad)) max(env(safe-area-inset-right),var(--pad))}
 .wrap{padding-top:0}
-/* Isolate the two pictures from the glass behind them. Additive blending
-   preserves the brightness of shared pixels through the entire switch. */
+/* Isolate the panels from the wallpaper. Only the outgoing layer needs
+   additive blending, preserving the brightness of shared pixels. */
 #main{isolation:isolate}
-#main.blending>:is([data-panel]:not([hidden]),.departing){mix-blend-mode:plus-lighter}
 #main>[data-panel][hidden]{
   position:fixed;inset-inline:0;margin-inline:auto;pointer-events:none;
 }
-#main>.departing[hidden]{display:flex!important}
+#main>.departing[hidden]{display:flex!important;z-index:1;mix-blend-mode:plus-lighter}
 #main>#tab-pulse.departing[hidden]{display:grid!important}
 /* Retain measurements for a return visit without painting inactive tabs. */
 @supports (content-visibility:hidden){
@@ -1805,8 +1801,10 @@ body::before{
   transform:translateX(calc(100% * var(--tab-index)));
   transition:transform .36s cubic-bezier(.18,.81,.23,1.05)
 }
-:is(.seg-btn,.mob-tab){color:#bdb9bc}
-:is(.seg-btn,.mob-tab).on,:is(.seg-btn,.mob-tab).on .mob-ic-pill{color:#fffefa;background:transparent;font-weight:650}
+/* The icon and label inherit one color transition. A second transition on
+   the icon can start over each time WebKit samples the button's color. */
+:is(.seg-btn,.mob-tab){color:#bdb9bc;transition:color .18s ease}
+:is(.seg-btn,.mob-tab).on{color:#fffefa;background:transparent;font-weight:650}
 :is(.seg-btn,.mob-tab).on svg g{stroke-width:2.35}
 @media(min-width:861px){
   .topbar-in{grid-template-columns:1fr minmax(424px,45%) 1fr}
