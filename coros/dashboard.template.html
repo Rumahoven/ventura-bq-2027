@@ -2,6 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="color-scheme" content="dark">
+<style>
+html{background:#0d0d10;color-scheme:dark}
+html.starting body{visibility:hidden}
+html.starting *,html.starting *::before,html.starting *::after{transition:none!important}
+html.waiting-art body::before{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  html.revealing::after{
+    content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;
+    background:#0d0d10;animation:launch-reveal 180ms ease-out both
+  }
+  @keyframes launch-reveal{to{opacity:0}}
+  body::before{transition:opacity 320ms ease-out}
+}
+</style>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d0d10">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,7 +25,32 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/ventura-icon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/ventura-touch.png">
 <link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<style>html{background:#0d0d10;color-scheme:dark}</style>
+<link rel="preload" href="assets/ventura-mark.svg" as="image">
+<script>
+(() => {
+  // Restore the selected panel and its saved offset before showing the shell.
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const root = document.documentElement;
+  const art = new Image();
+  art.src = matchMedia('(min-width:861px)').matches
+    ? 'assets/ventura-glow-wide.webp' : 'assets/ventura-glow.webp';
+  const ready = art.decode().catch(() => {}).then(() => root.classList.remove('waiting-art'));
+  document.addEventListener('DOMContentLoaded', async () => {
+    try {
+      // Slow artwork can fade in later without holding up the dashboard.
+      await Promise.race([
+        Promise.allSettled([ready, document.fonts.ready, document.querySelector('.brand-mark').decode()]),
+        new Promise(resolve => setTimeout(resolve, 200))
+      ]);
+    } finally {
+      root.getBoundingClientRect();
+      root.classList.replace('starting', 'revealing');
+      setTimeout(() => root.classList.remove('revealing'), 350);
+    }
+  }, {once:true});
+  root.classList.add('starting', 'waiting-art');
+})();
+</script>
 <link rel="stylesheet" href="pulse.css?v=21">
 <link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
