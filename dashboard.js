@@ -1,3 +1,86 @@
+// The Mac owns the full snapshot. A separate supplement can fill missing
+// observations without replacing recorded laps or inventing a sleep score.
+function applyBackup(data, extra) {
+  if (!extra) return;
+  const asof = data.asof;
+  const touch = date=>{if (date > data.asof) data.asof = date;};
+  const byDate = (a,b)=>a.date.localeCompare(b.date);
+  const ids = new Map(data.runs.map(r=>[r.id,r]));
+  let changed = false;
+  for (const r of extra.runs) {
+    const existing = ids.get(r.id);
+    if (existing) {
+      if (existing.splits?.length || !r.splits?.length) continue;
+      Object.assign(existing,r);
+      delete existing.summaryOnly;
+    } else {
+      const run = {name:'Run', gap:null, gain:null, loss:null, splits:[], ...r, summaryOnly:!r.splits?.length};
+      ids.set(r.id,run);
+      data.runs.push(run);
+    }
+    touch(r.date);
+    changed = true;
+  }
+  for (const [date,rides] of Object.entries(extra.bikes||{})) {
+    if (!data.bikes.some(b=>b.date===date)) data.bikes.push(...rides);
+    touch(date);
+  }
+  data.bikes.sort(byDate);
+  for (const s of extra.sleep) {
+    const entry = data.sleep.find(n=>n.date===s.date);
+    if (!entry) data.sleep.push({score:null,...s});
+    else for (const k of ['score','mins','deep','rem','hrAvg','hrMin']) {
+      if (!entry[k] && s[k]) entry[k] = s[k];
+    }
+    touch(s.date);
+  }
+  data.sleep.sort(byDate);
+  for (const key of ['load','hrv','rhr']) {
+    if (!extra[key]?.length) continue;
+    const rows = new Map(data[key].map(r=>[r[0],r]));
+    for (const row of extra[key]) {
+      if (!rows.has(row[0]) || (key==='load' && rows.get(row[0])[4]==='Bridged')) rows.set(row[0],row);
+      touch(row[0]);
+    }
+    data[key] = [...rows.values()].sort((a,b)=>a[0].localeCompare(b[0]));
+  }
+  for (const [key,[date,value]] of Object.entries(extra.fitness||{})) {
+    if (date > asof || (date===asof && !data.fitness[key])) data.fitness[key]=value;
+  }
+  if (!changed && data.asof===asof) return;
+  data.runs.sort(byDate);
+  const b = data.blocks.find(b=>b.isCurrent);
+  if (!b) return;
+  const runs = data.runs.filter(r=>r.date>=b.start && r.date<=b.end);
+  const long = runs.filter(r=>r.mi>=13);
+  const elapsed = (Date.parse(data.asof>b.end?b.end:data.asof)-Date.parse(b.start))/86400000+1;
+  const weeks = Math.max(1,elapsed)/7;
+  const one = x=>Math.round(x*10)/10;
+  const miles = rows=>rows.reduce((n,r)=>n+r.mi,0);
+  b.runs=runs.length;
+  b.totalMi=one(miles(runs));
+  b.totalHrs=one(runs.reduce((n,r)=>n+r.secs,0)/3600);
+  b.avgWkMi=one(b.totalMi/weeks);
+  b.avgWkHrs=one(b.totalHrs/weeks);
+  b.longCount=long.length;
+  b.avgLongMi=long.length?one(miles(long)/long.length):0;
+  const easy=runs.filter(r=>r.mi>=3 && r.hr>=120 && r.hr<=150 && r.gap>0);
+  if (easy.length) {
+    const avg=k=>Math.round(easy.reduce((n,r)=>n+r[k]*r.mi,0)/miles(easy));
+    b.avgEasyPace=avg('gap');
+    b.avgEasyHr=avg('hr');
+    b.beatsPerMi=Math.round(b.avgEasyPace*b.avgEasyHr/60);
+  }
+  const covered=long.filter(r=>r.splits?.length);
+  b.pendingLaps=covered.length<long.length;
+  b.lrMpTotal=one(covered.reduce((total,r)=>{
+    const fast=r.splits.reduce((n,s)=>n+(s[0]>=.4 && s[7]>0 && s[7]<=392?s[0]:0),0);
+    return total+(fast>=1.5?fast:0);
+  },0));
+  b.avgLrMp=covered.length?one(b.lrMpTotal/covered.length):0;
+}
+applyBackup(D,window.corosBackup);
+
 // The HTML contains the current COROS data. All four tabs share it locally.
 const RACE_DATE = '2027-02-21';
 const DAYS_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -218,7 +301,7 @@ function renderSummary() {
   }).join('');
 
   const nights = (D.sleep || []).filter(s => s.date <= D.asof).reverse();
-  const lastSleep = nights.find(s => s.score > 0);
+  const lastSleep = nights.find(s => s.mins > 0);
   const overnight = nights.find(s => s.hrAvg > 0);
   const recovery = D.fitness.recovery;
   const nextDay = upcomingRuns[0];
@@ -234,8 +317,8 @@ function renderSummary() {
     </div>
     <div class="m-tile">
       <div class="m-k"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 16A10 10 0 0 1 8 3 10 10 0 1 0 20 16Z"/></svg>Sleep</div>
-      <div class="m-v num">${lastSleep ? lastSleep.score : '—'}<span class="unit"> /100</span></div>
-      <div class="m-s num">${lastSleep ? `${fmtHM(lastSleep.mins)} · ${fmtMD(lastSleep.date)}` : 'No reading'}</div>
+      <div class="m-v num">${lastSleep?.score ? lastSleep.score+'<span class="unit"> /100</span>' : lastSleep ? fmtHM(lastSleep.mins) : '—'}</div>
+      <div class="m-s num">${lastSleep ? `${lastSleep.score ? fmtHM(lastSleep.mins) : 'Asleep'} · ${fmtMD(lastSleep.date)}` : 'No reading'}</div>
     </div>
     <div class="m-tile">
       <div class="m-k"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Key runs</div>
@@ -435,6 +518,7 @@ function dayDetails(x) {
   const laps = x.run?.splits;
   return `<div class="run-plan"><h4>${x.run?'Planned workout':'Workout steps'}${x.run&&x.day.mi?' · '+x.day.mi+' mi':''}</h4>
     <dl>${rows.map(({label,value,level})=>`<div class="${level||''}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+    ${x.run?.summaryOnly?`<h4>Recorded · ${fmtTime(x.run.secs)} · Splits pending</h4>`:''}
     ${laps?.length?`<h4>Recorded laps · ${fmtMD(x.run.date)}</h4>`:''}</div>${laps?.length?renderLaps(laps):''}`;
 }
 
@@ -638,7 +722,7 @@ function renderProgress() {
   });
 
   // Sleep and recovery over the last 30 nights
-  const sl = (D.sleep || []).filter(s => s.score > 0).slice(-30);
+  const sl = (D.sleep || []).filter(s => s.mins > 0).slice(-30);
   const sleepView={key:'mins',index:null};
   $('#rec-verdict').textContent=sl.length?sl.length+' recorded nights':'No sleep records';
   if(!sl.length) $('#night-controls').hidden=true;
@@ -665,8 +749,8 @@ function renderProgress() {
       ['Easy pace on flat ground', b => b.avgEasyPace ? `${fmtPace(b.avgEasyPace)}/mi<small>${b.avgEasyHr} bpm avg</small>` : '—'],
       ['Heartbeats / mile<small>At the same pace, lower means less effort</small>', b => b.beatsPerMi ? `${b.beatsPerMi.toLocaleString()}` : '—'],
       ['Avg long run (13+ mi)', b => b.longCount ? `${b.avgLongMi.toFixed(1)} mi<small>${b.longCount} long run${b.longCount===1?'':'s'}</small>` : '—'],
-      ['Race-pace miles per long run', b => b.longCount ? `${b.avgLrMp.toFixed(1)} mi` : '—'],
-      ['Race-pace miles in all long runs', b => b.isCurrent ? `${b.lrMpTotal.toFixed(1)}<small>of ${b.plannedLrMp.toFixed(0)} planned</small>` : `${b.lrMpTotal.toFixed(1)} mi`]
+      ['Race-pace miles per long run', b => b.pendingLaps ? 'Awaiting splits' : b.longCount ? `${b.avgLrMp.toFixed(1)} mi` : '—'],
+      ['Race-pace miles in all long runs', b => b.pendingLaps ? `${b.lrMpTotal.toFixed(1)} mi<small>Recorded splits only</small>` : b.isCurrent ? `${b.lrMpTotal.toFixed(1)}<small>of ${b.plannedLrMp.toFixed(0)} planned</small>` : `${b.lrMpTotal.toFixed(1)} mi`]
     ];
     // Compare like units within each metric. Pace stays as a time, not a length.
     const quantities=['totalMi','avgWkMi','totalHrs',null,null,'avgLongMi','avgLrMp','lrMpTotal'];

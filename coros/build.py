@@ -36,9 +36,10 @@ def parse_records(t):
             start=int(g(r'startTimestamp=(\d+)') or 0), labelId=g(r'LabelId: (\d+)')))
     return out
 
-def fetch():
+def fetch(start=None):
     recs = {r['labelId']: r for r in json.load(open(p('all_records.json')))} if os.path.exists(p('all_records.json')) else {}
     d = max(dt.date(2026, 7, 13), TODAY - dt.timedelta(days=21)) if recs else dt.date(2026, 7, 13)
+    if start is not None: d = start
     while d <= TODAY:
         e = min(d + dt.timedelta(days=6), TODAY)
         for r in parse_records(call('querySportRecords', {'startDate': d.strftime('%Y%m%d'), 'endDate': e.strftime('%Y%m%d')})):
