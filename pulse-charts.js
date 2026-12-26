@@ -43,37 +43,38 @@
     const plan = path(days.map(d=>d.target), y);
     const actual = path(days.slice(0, latest+1).map(d=>d.actual),y);
     const end = days[latest];
+    const current = !!el.closest('.current-week');
     const width = 3*(days.length-1);
     el.innerHTML = `
       <style>
-        .pwc{--mint:#69ebc6;color:#f4f8f8;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;container-type:inline-size}
+        .pwc{--actual:var(--mileage);color:#f4f8f8;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;container-type:inline-size}
         .pwc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px}
-        .pwc-total{display:flex;align-items:baseline;gap:7px;white-space:nowrap;font-size:17px;font-weight:500;color:#a1b1b8;letter-spacing:-.035em}
+        .pwc-total{display:flex;align-items:baseline;gap:7px;white-space:nowrap;font-size:17px;font-weight:500;color:var(--muted);letter-spacing:-.035em}
         .pwc-total b{color:#f4f8f8;font-size:36px;letter-spacing:-.055em;font-weight:600;line-height:1.2}
-        .pwc-legend{display:flex;align-items:center;gap:14px;font-size:11px;color:#b6c5cc}
+        .pwc-legend{display:flex;align-items:center;gap:14px;font-size:11px;color:#c1cbdb}
         .pwc-legend span{display:flex;align-items:center;gap:6px}
-        .pwc-legend span::before{content:"";width:16px;border-top:2px solid var(--mint)}
-        .pwc-legend span+span::before{border-top:2px dashed #9aabb7}
-        .pwc-status{color:#a1b1b8;margin-top:3px}
-        .pwc-status b{font-weight:500;color:var(--mint)}
-        .pwc-status .pwc-behind{color:#f5bf84}
+        .pwc-legend span::before{content:"";width:16px;border-top:2px solid var(--actual)}
+        .pwc-legend span+span::before{border-top:2px dashed var(--planned)}
+        .pwc-status{color:var(--muted);margin-top:3px}
+        .pwc-status b{font-weight:500;color:var(--actual)}
+        .pwc-status .pwc-behind{color:var(--ink)}
         .pwc-scrub{position:relative;outline-offset:-1px;margin-top:6px;border-radius:4px;padding:25px 14px 34px 31px;touch-action:pan-y pinch-zoom;cursor:crosshair;user-select:none;-webkit-tap-highlight-color:transparent}
-        .pwc-scrub:focus-visible{outline:2px solid var(--mint)}
+        .pwc-scrub:focus-visible{outline:2px solid var(--actual)}
         .pwc-plot{height:161px;position:relative;pointer-events:none}
         .pwc-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
         .pwc-grid{position:absolute;left:0;right:0;border-top:1px solid #badaef16}
-        .pwc-grid span,.pwc-day{position:absolute;font-size:11px;font-weight:400;color:#96a9b3}
+        .pwc-grid span,.pwc-day{position:absolute;font-size:11px;font-weight:400;color:#9aa5b5}
         .pwc-grid span{right:calc(100% + 12px);transform:translateY(-50%)}
         .pwc-day{top:calc(100% + 11px);transform:translateX(-50%)}
-        .pwc-day.is-selected{color:var(--mint);font-weight:600}
-        .pwc-guide{position:absolute;bottom:0;border-left:1px dashed #69ebc66e}
-        .pwc-pin{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--mint);border:1.5px solid #15282a;box-shadow:0 0 0 5px #69ebc628,0 0 16px #69ebc653}
+        .pwc-day.is-selected{color:var(--actual);font-weight:600}
+        .pwc-guide{position:absolute;bottom:0;border-left:1px dashed #82b4ff6e}
+        .pwc-pin{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:var(--actual);border:1.5px solid #111c2d;box-shadow:0 0 0 5px #82b4ff28,0 0 16px #82b4ff53}
         .pwc-pin.is-plan{background:#b7c8d1;box-shadow:0 0 0 5px #c5d5e224}
-        .pwc-bubble{position:absolute;bottom:15px;right:0;background:#1a3937;color:#94f7db;border:1px solid #36665f;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap}
-        .pwc-pin.is-plan .pwc-bubble{background:#293942;border-color:#475a64;color:#e2edf2}
-        .pwc-pop{position:absolute;box-sizing:border-box;max-width:100%;width:222px;padding:10px 12px;color:#b6c6cd;background:#0b1318f7;border:1px solid #39474e;box-shadow:0 5px 16px #0003;border-radius:8px;font-size:11px;line-height:1.5}
+        .pwc-bubble{position:absolute;bottom:15px;right:0;background:#182945;color:#c1ddff;border:1px solid #345684;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap}
+        .pwc-pin.is-plan .pwc-bubble{background:#202634;border-color:#475a64;color:#e2edf2}
+        .pwc-pop{position:absolute;box-sizing:border-box;max-width:100%;width:222px;padding:10px 12px;color:#b6c6cd;background:#11161ef7;border:1px solid #39474e;box-shadow:0 5px 16px #0003;border-radius:8px;font-size:11px;line-height:1.5}
         .pwc-pop b{display:block;color:#f4f8f8;font-size:12px;font-weight:600;margin-bottom:3px}
-        .pwc-pop strong{font-weight:500;color:var(--mint)}
+        .pwc-pop strong{font-weight:500;color:var(--actual)}
         @container (max-width:375px){
           .pwc-total b{font-size:30px}.pwc-total{font-size:15px;gap:5px}
           .pwc-legend{gap:9px;font-size:10px}.pwc-legend span{gap:4px}.pwc-legend span::before{width:12px}
@@ -87,20 +88,20 @@
           <div class="pwc-total"><b>${miles(total)}</b> / ${+miles(target)} mi</div>
           <div class="pwc-legend"><span>Actual</span><span>Planned</span></div>
         </div>
-        <div class="pwc-status">${end ? `<b class="${end.actual < end.target-.05?'pwc-behind':''}">${delta(end)}</b> through ${end.short} · ${miles(end.target)} mi planned` : 'Upcoming week · starts '+days[0].label}</div>
+        <div class="pwc-status">${end ? `<b class="${end.actual < end.target-.05?'pwc-behind':''}">${current ? total < target-.05 ? miles(target-total)+' mi left' : 'Goal reached' : delta(end)}</b><span>${current ? miles(end.actual)+' of '+ +miles(target)+' mi · '+delta(end) : miles(end.target)+' mi planned'} through ${end.short}</span>` : 'Upcoming week · starts '+days[0].label}</div>
         <div class="pwc-scrub" role="slider" tabindex="0" aria-label="Cumulative weekly mileage by day" aria-valuemin="1" aria-valuemax="${days.length}">
           <div class="pwc-plot">
             ${[0,1,2,3,4].map(i=>`<div class="pwc-grid" style="top:${y(i*step)}%"><span>${i*step}</span></div>`).join('')}
             <svg viewBox="0 0 ${width} 100" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
-                  <stop stop-color="#69ebc6" stop-opacity=".24"/>
-                  <stop offset="1" stop-color="#69ebc6" stop-opacity=".015"/>
+                  <stop stop-color="var(--mileage)" stop-opacity=".24"/>
+                  <stop offset="1" stop-color="var(--mileage)" stop-opacity=".015"/>
                 </linearGradient>
               </defs>
               ${latest>0?`<path fill="url(#${id})" d="${actual} L${latest*3} 100 L0 100 Z"/>`:''}
-              <path fill="none" stroke="#9aabb7" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round" vector-effect="non-scaling-stroke" d="${plan}"/>
-              <path fill="none" stroke="#69ebc6" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 1px 4px #69ebc64d)" d="${actual}"/>
+              <path fill="none" stroke="var(--planned)" stroke-width="1.8" stroke-dasharray="5 6" stroke-linecap="round" vector-effect="non-scaling-stroke" d="${plan}"/>
+              <path fill="none" stroke="var(--mileage)" stroke-width="2.8" stroke-linecap="round" vector-effect="non-scaling-stroke" style="filter:drop-shadow(0 1px 4px #82b4ff4d)" d="${actual}"/>
             </svg>
             ${days.map((d,i)=>`<span class="pwc-day" style="left:${x(i)}%">${d.short}</span>`).join('')}
             <div class="pwc-guide"></div>

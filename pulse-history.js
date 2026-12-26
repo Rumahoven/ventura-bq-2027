@@ -1,4 +1,4 @@
-window.pulseHistory = function(el,D) {
+window.pulseHistory = function(el,D,patterns) {
   const sum = (rows,fn)=>rows.reduce((s,r)=>s+fn(r),0);
   const mi = n=>n==null?'—':n.toFixed(1);
   const pace = minutes=>{
@@ -39,12 +39,12 @@ window.pulseHistory = function(el,D) {
   .ph summary::after{content:'';width:7px;height:7px;border-right:1.5px solid var(--slate);border-bottom:1.5px solid var(--slate);margin:0 5px 4px auto;transform:rotate(45deg)}
   .ph details[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
   .ph>details>summary{font-size:17px}
-  .ph summary svg{width:20px;color:var(--sea)}
+  .ph summary svg{width:20px;color:var(--accent)}
   .ph-toolbar{margin:21px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  .ph select,.ph-range{background:#0e171d;color:var(--pearl);font:inherit;border:1px solid var(--rail);border-radius:10px;padding:0 10px;height:40px}
+  .ph select,.ph-range{background:#171b22;color:var(--pearl);font:inherit;border:1px solid var(--rail);border-radius:10px;padding:0 10px;height:40px}
   .ph-range{display:flex;align-items:center;gap:3px;padding:3px}
   .ph-range button{border:none;background:transparent;cursor:pointer;font:inherit;padding:0 11px;height:100%;font-size:12px;font-weight:500;color:var(--slate);border-radius:7px}
-  .ph-range button[aria-pressed=true]{background:#1c3939;color:var(--sea)}
+  .ph-range button[aria-pressed=true]{background:#25344a;color:var(--accent)}
   .ph-scrub{touch-action:pan-y pinch-zoom;padding:19px 20px 32px 52px;cursor:crosshair;user-select:none}
   .ph-plot{position:relative;height:165px;pointer-events:none}
   .ph-plot svg{position:absolute;inset:0;height:100%;width:100%;overflow:visible}
@@ -52,11 +52,11 @@ window.pulseHistory = function(el,D) {
   .ph-line span,.ph-date{position:absolute;font-size:11px;white-space:nowrap}
   .ph-line span{right:calc(100% + 10px);transform:translateY(-50%)}
   .ph-date{top:calc(100% + 9px);transform:translateX(-50%)}
-  .ph-dot{position:absolute;background:var(--sea);height:5px;width:5px;border-radius:50%;transform:translate(-50%,-50%)}
-  .ph-dot.ph-active{height:9px;width:9px;box-shadow:0 0 0 5px #69ebc62c}
-  .ph-cursor{position:absolute;top:0;bottom:0;border-left:1px dashed #69ebc655}
+  .ph-dot{position:absolute;background:var(--series);height:5px;width:5px;border-radius:50%;transform:translate(-50%,-50%)}
+  .ph-dot.ph-active{height:9px;width:9px;box-shadow:0 0 0 5px color-mix(in srgb,var(--series) 18%,transparent)}
+  .ph-cursor{position:absolute;top:0;bottom:0;border-left:1px dashed color-mix(in srgb,var(--series) 38%,transparent)}
   .ph strong{font-weight:600;color:var(--pearl)}
-  .ph-read strong{color:var(--sea);font-size:19px;letter-spacing:-.035em;margin-right:8px}
+  .ph-read strong{color:var(--series);font-size:19px;letter-spacing:-.035em;margin-right:8px}
   .ph-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:12px;margin:14px 0 20px}
   .ph-stat strong{display:block;font-size:18px;letter-spacing:-.025em}
   .ph-body details{border-top:1px solid var(--rail);padding:13px 0}
@@ -68,8 +68,7 @@ window.pulseHistory = function(el,D) {
   .ph th:first-child,.ph td:first-child{text-align:left;padding-left:0}
   .ph td{color:var(--pearl)}
   .ph-columns{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-  .ph-scroll{overflow:auto;max-height:350px}
-  .ph-scroll table{min-width:660px}
+  .ph-scroll{container-type:inline-size}
   @container(max-width:540px){
     .ph-toolbar>*{width:100%}.ph-range button{flex:1;padding:0 4px}
     .ph-columns{display:block}.ph table{font-size:12px}
@@ -148,6 +147,10 @@ window.pulseHistory = function(el,D) {
     const points = weeks.map(w=>w[key]);
     const valid = points.filter(Number.isFinite);
     const container = get('.ph-chart');
+    const series = key.startsWith('band') || ['hr','heart','low'].includes(key) ? 'heart'
+      : ['sleep','score'].includes(key) ? 'sleep' : key === 'hrv' ? 'variability'
+      : key === 'pace' ? 'pace' : 'mileage';
+    container.style.setProperty('--series','var(--'+series+')');
     if(!valid.length) {
       container.textContent = 'No '+title.toLowerCase()+' recorded in this period.';
       return;
@@ -177,8 +180,8 @@ window.pulseHistory = function(el,D) {
       <div class="ph-plot">
         ${[0,1,2,3,4].map(i=>`<div class="ph-line" style="top:${25*i}%"><span>${tick(base+(reverse?i:4-i)*(top-base)/4)}</span></div>`).join('')}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <defs><linearGradient id="ph-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#69ebc6" stop-opacity=".21"/><stop offset="1" stop-color="#69ebc6" stop-opacity=".01"/></linearGradient></defs>
-          <path fill="url(#ph-fill)" d="${areas}"/><path fill="none" stroke="#69ebc6" stroke-width="2.5" vector-effect="non-scaling-stroke" d="${lines}"/>
+          <defs><linearGradient id="ph-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--series)" stop-opacity=".21"/><stop offset="1" stop-color="var(--series)" stop-opacity=".01"/></linearGradient></defs>
+          <path fill="url(#ph-fill)" d="${areas}"/><path fill="none" stroke="var(--series)" stroke-width="2.5" vector-effect="non-scaling-stroke" d="${lines}"/>
         </svg>
         <div class="ph-cursor"></div>
         ${points.map((v,i)=>Number.isFinite(v)?`<span class="ph-dot" data-i="${i}" style="left:${x(i)}%;top:${y(v)}%"></span>`:'').join('')}
@@ -281,15 +284,49 @@ window.pulseHistory = function(el,D) {
       ${table(['Distance','Pace /mi','Time · date'],efforts.map(([name,value,,note])=>[name.replace('Best ','').replace(' · est.',''),value||'—',note]))}
       <p>We assume a steady pace within each recorded lap and look for the fastest continuous stretch. We skip runs if lap totals differ from the run by more than 2% in distance or 3% in time.</p></details>
       <details><summary>Speed workouts and long runs</summary>
-      ${quality.length?`<div class="ph-scroll" tabindex="0" role="region" aria-label="Session details">${table(['Date','Session','Miles','Pace /mi','Avg bpm','Peak bpm','Gain (ft)'],quality.map(r=>[date(r.date),safe(r.name),r.miles.toFixed(2),pace(r.pace),r.hr??'—',Math.max(0,...r.splits.map(s=>s[3]||0))||'—',r.gain??'—']))}</div><p>Peak heart rate is the highest recorded split maximum.</p>`:'<p>No sessions in this period.</p>'}</details>`;
+      ${quality.length?`<div class="ph-scroll" role="region" aria-label="Session details">${table(['Date','Session','Miles','Pace /mi','Avg bpm','Peak bpm','Gain (ft)'],quality.map(r=>[date(r.date),safe(r.name),r.miles.toFixed(2),pace(r.pace),r.hr??'—',Math.max(0,...r.splits.map(s=>s[3]||0))||'—',r.gain??'—']))}</div><p>Peak heart rate is the highest recorded split maximum.</p>`:'<p>No sessions in this period.</p>'}</details>`;
+    labelTables(el);
   }
+  history=build(length);
+  for(const week of history) {
+    types.forEach(type=>week[type]=distance(week.runs,type));
+    bands.forEach((_,i)=>week['band'+i]=week.zones?.[i]??null);
+  }
+  // The weekly charts all read the same selected week. Mark the trailing
+  // partial week so that it isn't mistaken for a drop in training.
+  const sample=history.slice(-12);
+  const captions=['Running distance','Miles by run type','Minutes by heart rate (bpm)'];
+  const groups=[['miles'],types,bands.map((_,i)=>'band'+i)];
+  const names=[['Miles'],['Easy','Long','Speed'],bands];
+  const totals = groups.map(keys=>sample.map(w=>sum(keys,k=>w[k]||0)));
+  patterns.innerHTML=`<div class="patterns-head"><h2>Last ${sample.length} weeks</h2><span></span></div><div class="patterns-grid">${groups.map((keys,j)=>{
+    const step=j===2?60:10, ceiling=step*Math.max(1,Math.ceil(Math.max(...totals[j])/step));
+    return `<article>
+      <h3>${captions[j]}</h3>
+      <div class="bars"><div class="bar-scale" aria-hidden="true"><span>${ceiling}</span><span>${ceiling/2}</span><span>0</span></div>${sample.map((w,i)=>{
+        const tip=names[j].map((n,k)=>n+' '+(w[keys[k]]==null?'—':mi(w[keys[k]]))+(j===2?' min':' mi')).join(', ');
+        return `<button aria-label="${w.label} · ${tip}" data-week="${i}">${keys.map((k,p)=>`<i class="shade-${p}" style="height:${(w[k]||0)*100/ceiling}%"></i>`).join('')}</button>`;
+      }).join('')}</div>
+      <div class="bar-dates"><span>${sample[0].label}</span><span>${sample[Math.floor(sample.length/2)].label}</span><span>${sample.at(-1).label}</span></div>
+      <div class="bar-week"></div><div class="bar-key"></div>
+    </article>`;
+  }).join('')}</div><p class="bar-foot">Heart rate minutes are estimates based on each lap’s average. Runs of 13 miles or more count as long.</p>`;
+  function inspect(index){
+    const w=sample[index];
+    patterns.querySelectorAll('.patterns-head span,.bar-week').forEach(el=>el.textContent=w.label+' – '+date(w.end)+(new Date(w.end).getUTCDay()===0?'':' · partial week'));
+    patterns.querySelectorAll('[data-week]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.week)===index));
+    patterns.querySelectorAll('.bar-key').forEach((key,j)=>{
+      key.innerHTML=j===0?`<b>${mi(w.miles)} mi</b> · ${w.count} ${w.count===1?'run':'runs'} · ${duration(w.minutes)}`:
+        j===2 && !w.zones ? 'No recorded heart rates' : groups[j].map((k,p)=>`<span><i class="shade-${p}"></i>${names[j][p]} ${j===2?Math.round(w[k])+' min':mi(w[k])}</span>`).join('');
+    });
+  }
+  patterns.querySelectorAll('[data-week]').forEach(b=>{
+    b.onfocus=b.onclick=()=>inspect(Number(b.dataset.week));
+    b.onpointerenter=e=>{ if(e.pointerType==='mouse') inspect(Number(b.dataset.week)); };
+  });
+  inspect(sample.length-1);
   get('details').ontoggle=e=>{
-    if(!e.target.open || history) return;
-    history=build(length);
-    for(const week of history) {
-      types.forEach(type=>week[type]=distance(week.runs,type));
-      bands.forEach((_,i)=>week['band'+i]=week.zones?.[i]??null);
-    }
+    if(!e.target.open || get('.ph-body').childElementCount) return;
     show(period);
   };
   get('select').onchange=chart;

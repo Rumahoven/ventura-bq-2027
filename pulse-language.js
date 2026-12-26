@@ -31,6 +31,12 @@
 
   function planEnglish(input) {
     const s = String(input ?? '');
+    if (s === 'Steady aerobic base with lighter race-pace volume inside long runs.')
+      return 'Mostly steady running, with fewer miles at race pace on long runs.';
+    if (s === 'Short turnaround with 2× more race-pace miles per long run; peaked at 21 mi @ 152 bpm.')
+      return 'A shorter build with twice as many race-pace miles per long run. Your longest run was 21 miles at 152 bpm.';
+    if (s === 'Higher weekly volume (50+ mi/wk), sub-threshold Tuesdays, and 53+ race-pace long-run miles.')
+      return 'The plan calls for 50+ miles a week, controlled speed on Tuesdays and 53+ miles at race pace across your long runs.';
     const index = originalFocus.indexOf(s);
     if (index >= 0) return purposes[index];
 
@@ -110,8 +116,8 @@
       .replace(/last (\d+) @ (\d+:\d+) → (\d+:\d+)/g,'last $1 miles getting faster from $2 to $3 per mile')
       .replace(/(\d+) × 1 mi @/g,'$1 one-mile repeats @')
       .replace(/(\d+) × 1 km @/g,'$1 one-kilometer repeats @')
-      .replace(/(\d+) × (\d+) mi @/g,'$1 efforts of $2 miles @')
-      .replace(/(\d+) × (\d+) min @/g,'$1 efforts of $2 minutes @')
+      .replace(/(\d+) × (\d+) mi @/g,(_,n,mi)=>(n==='2'?'two':n)+' '+mi+'-mile stretches @')
+      .replace(/(\d+) × (\d+) min @/g,'$1 $2-minute repeats @')
       .replace(/(\d+) (?:×|x) (\d+(?:–\d+)?)s/g,'$1 × $2 seconds of')
       .replace(/(\d+) × (\d+(?:–\d+)?) seconds of steep hill sprints/g,'$1 steep hill sprints lasting $2 seconds each')
       .replace(/(\d+) × (\d+) seconds of strides/g,'$1 relaxed bursts of speed lasting $2 seconds each')
@@ -130,6 +136,7 @@
       .replace('beats per minute, finish','beats per minute. Finish')
       .replace(/beats per minute, (\d+)/,'beats per minute. Do $1')
       .replace(/(Warm up for [\d.]+ miles), /,'$1. Run ')
+      .replace(' · two ', ' · Two ')
       .replace('), cool down','). Cool down')
       .replace('days before the race: practice','days before the race. Practice')
       .replace(/; /g,'. ')

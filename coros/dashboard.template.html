@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0c10">
+<meta name="theme-color" content="#0b0d11">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Ventura BQ — 11-Week Training Dashboard</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23091014'/%3E%3Cpath fill='%2369ebc6' d='M2 7h8l8 16L29 7h9L18 35zM14 7h11l-6.4 9.3z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23091014'/%3E%3Cpath fill='%239ac6ff' d='M2 7h8l8 16L29 7h9L18 35zM14 7h11l-6.4 9.3z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#09090b;
@@ -29,8 +29,8 @@
   --ok-soft:rgba(34,197,94,.13);
   --sky:#60a5fa;
   --sky-soft:rgba(96,165,250,.14);
-  --warn:#f59e0b;
-  --warn-soft:rgba(245,158,11,.14);
+  --warn:#f1a4bb;
+  --warn-soft:rgba(241,164,187,.1);
   --purple:#a78bfa;
   --danger:#ef4444;
   --font:'Inter',-apple-system,BlinkMacSystemFont,'SF Pro Text',sans-serif;
@@ -278,7 +278,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .ds-dot{width:5px;height:5px;border-radius:50%;background:var(--dim);margin-top:1px}
 .ds-pill.done .ds-dot{background:var(--ok)}
 .ds-pill.today .ds-dot{background:var(--accent-hi)}
-.ds-pill.done.today{background:var(--ok-soft);border-color:rgba(34,197,94,.45);box-shadow:0 0 0 1px rgba(59,130,246,.45)}
+.ds-pill.done.today{background:var(--ok-soft);border-color:rgba(34,197,94,.45);box-shadow:0 0 0 1px rgba(127,181,255,.28)}
 .ds-pill.done.today .ds-dow{color:var(--ok)}
 .ds-pill.done.today .ds-dot{background:var(--ok)}
 .ds-pill.key .ds-dot{background:var(--accent-hi)}
@@ -735,7 +735,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   border-radius:50%;
   background:var(--accent);
   border:3px solid #fff;
-  box-shadow:0 2px 10px rgba(59,130,246,.45);
+  box-shadow:0 2px 10px rgba(127,181,255,.28);
   cursor:pointer;
 }
 .goal-range::-moz-range-thumb{
@@ -851,7 +851,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   .countdown-pill{display:none}
 }
 </style>
-<link rel="stylesheet" href="pulse.css?v=2">
+<link rel="stylesheet" href="pulse.css?v=3">
 </head>
 <body>
 <!--__SPRITE__-->
@@ -894,26 +894,24 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   <section id="tab-pulse" class="num" data-panel="pulse" hidden></section>
   <section id="tab-weeks" data-panel="weeks" class="stack">
     <article class="card card-hero">
-      <div class="sum-top px-hero">
+      <header class="today-head">
         <div>
-          <div class="sum-kicker">
-            <span id="sum-phase">Week 1</span>
-            <span class="sep">·</span>
-            <span class="dates" id="sum-dates">—</span>
+          <div class="sum-kicker"><span id="sum-phase"></span><span class="sep">·</span><span class="dates" id="sum-dates"></span></div>
+          <h1 id="sum-title">This week</h1>
+        </div>
+        <button type="button" id="go-pulse">Pulse <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      </header>
+      <div class="week-home">
+        <section class="widget week-main">
+          <div class="week-volume">
+            <div id="week-ring"></div>
+            <div><h2>Weekly mileage</h2><div class="sum-mi num" id="sum-miles"></div><div class="sum-mi-sub" id="sum-sub"></div></div>
           </div>
-          <h1 class="sum-title" id="sum-title">This week</h1>
-        </div>
-        <div class="sum-mi-box">
-          <div class="sum-mi num" id="sum-miles">0.0<span class="of"> / 40 mi</span></div>
-          <div class="sum-mi-sub" id="sum-sub">—</div>
-        </div>
-        <button type="button" id="go-pulse">View Pulse <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+          <div class="day-strip" id="sum-strip"></div>
+        </section>
+        <div class="widget" id="sum-gain"></div>
+        <div class="metric-grid" id="sum-metrics"></div>
       </div>
-
-      <div class="prog-track"><div class="prog-fill" id="sum-bar"></div></div>
-      <div class="day-strip" id="sum-strip"></div>
-      <div class="metric-grid" id="sum-metrics"></div>
-      <div class="gain-bar" id="sum-gain"></div>
     </article>
 
     <div class="sec-hd">
@@ -946,15 +944,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <div class="chart-top">
           <div>
             <h2 class="chart-h">Your easy pace over time</h2>
-            <p class="chart-plain">The line averages five runs at a time, adjusted for hills. The change compares the first five with the latest five. For a comparison at the same heart rate, see Pulse.</p>
+            <p class="chart-plain">The line averages five runs at a time, adjusted for hills. The change compares the first five with the latest five, without matching heart rates.</p>
           </div>
           <span class="pill" id="ef-verdict">—</span>
         </div>
-        <div class="chart-readout num" id="ef-readout">Drag across the chart to inspect any easy run</div>
+        <div class="chart-readout num" id="ef-readout">Tap a dot to see a run</div>
         <div class="chart-wrap" id="ef-wrap"></div>
         <div class="chart-leg">
           <span class="leg-i"><span class="leg-dot" style="background:#94a3b8"></span>Pace on flat ground</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--accent-hi)"></span>Rolling average</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--pace)"></span>Rolling average</span>
         </div>
       </article>
 
@@ -966,11 +964,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
           </div>
           <span class="pill" id="load-verdict">—</span>
         </div>
-        <div class="chart-readout num" id="load-readout">Drag to compare that week with your usual training</div>
+        <div class="chart-readout num" id="load-readout">Tap a date to compare recent and typical effort</div>
         <div class="chart-wrap" id="load-wrap"></div>
         <div class="chart-leg">
           <span class="leg-i"><span class="leg-sw" style="background:var(--accent-hi)"></span>Typical effort (6 weeks)</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--warn)"></span>Recent effort (7 days)</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--ink)"></span>Recent effort (7 days)</span>
         </div>
       </article>
 
@@ -978,15 +976,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         <div class="chart-top">
           <div>
             <h2 class="chart-h">Heart rate during fast running</h2>
-            <p class="chart-plain">Stretches of roughly 3 miles or more at 6:45 per mile or faster, adjusted for hills. Green means 166 bpm or less.</p>
+            <p class="chart-plain">Stretches of roughly 3 miles or more at 6:45 per mile or faster, adjusted for hills. The dashed line marks your limit of 166 bpm. Larger dots mean longer stretches.</p>
           </div>
           <span class="pill" id="mp-verdict">—</span>
         </div>
         <div class="chart-readout num" id="mp-readout">Tap or drag any workout to inspect pace and heart rate</div>
         <div class="chart-wrap" id="mp-wrap"></div>
         <div class="chart-leg">
-          <span class="leg-i"><span class="leg-dot" style="background:var(--ok)"></span>166 bpm or less</span>
-          <span class="leg-i"><span class="leg-dot" style="background:var(--warn)"></span>Over 166 bpm</span>
+          <span class="leg-i"><span class="leg-dot" style="background:var(--heart)"></span>166 bpm or less</span>
+          <span class="leg-i"><span class="leg-dot" style="background:#f1a4bb1f;box-shadow:inset 0 0 0 1.5px var(--heart)"></span>Over 166 bpm</span>
         </div>
       </article>
 
@@ -999,11 +997,11 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
           <span class="pill" id="rec-verdict">—</span>
         </div>
         <div class="sleep-row" id="sleep-row"></div>
-        <div class="chart-readout num" id="rec-readout">Drag across the chart to inspect a night</div>
+        <div class="chart-readout num" id="rec-readout">Tap a date to see that night’s sleep</div>
         <div class="chart-wrap" id="rec-wrap"></div>
         <div class="chart-leg">
-          <span class="leg-i"><span class="leg-sw" style="background:var(--accent-hi)"></span>Sleep score (0–100)</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--purple)"></span>Overnight heart rate</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--sleep)"></span>Sleep score (0–100)</span>
+          <span class="leg-i"><span class="leg-sw" style="background:var(--heart)"></span>Overnight heart rate (bpm)</span>
         </div>
       </article>
     </div>
@@ -1023,26 +1021,21 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 
   <!-- ══════════ TAB 3: VENTURA RACE PLAN ══════════ -->
   <section id="tab-ventura" data-panel="ventura" class="stack" hidden>
-    <div class="course-banner">
-      <img src="assets/aerial-view-of-the-pier-ventura-california.jpg" width="1920" height="1281" alt="Aerial view of Ventura Pier and Ventura Beach" loading="lazy" decoding="async">
-      <div class="course-banner-in">
-        <div>
-          <h1 class="course-title">Ojai to Ventura</h1>
-          <p class="course-sub">Sunday, February 21, 2027 · Downhill Boston qualifying course</p>
-        </div>
-        <div class="course-pills num">
-          <a id="explorer" href="Ventura.html" style="display:inline-flex;align-items:center;padding:10px 16px;background:#3b82f6;color:#fff;border-radius:24px;font-weight:750;text-decoration:none;pointer-events:auto;position:relative;z-index:3">3D course flyover ↗</a>
-          <span class="c-pill">Start 955 ft</span>
-          <span class="c-pill">Finish 28 ft</span>
-          <span class="c-pill" style="color:var(--accent-hi)">-927 ft net</span>
-        </div>
+    <header class="race-hero">
+      <div class="race-text">
+        <div class="sum-kicker">Ventura Marathon · February 21, 2027</div>
+        <h1>Ojai to Ventura</h1>
+        <p>Boston qualifying course · <span id="race-count"></span></p>
+        <p>Start 955 ft · Finish 28 ft · 927 ft drop</p>
+        <a id="explorer" href="Ventura.html">3D course flyover <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
       </div>
-    </div>
+      <div id="race-map"></div>
+    </header>
 
     <article class="card">
       <div class="goal-head">
         <div>
-          <div class="sum-kicker"><span>Interactive Race Pacing</span><span class="sep">·</span><span class="dates">Course-adjusted splits</span></div>
+          <div class="sum-kicker"><span>Goal finish time</span></div>
           <div class="goal-time num" id="g-fin">2:46:40</div>
         </div>
         <div class="goal-stats">
@@ -1051,7 +1044,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
             <div class="gs-v num" id="g-avg">6:21/mi</div>
           </div>
           <div>
-            <div class="gs-k">vs. 2:55 Boston standard</div>
+            <div class="gs-k">Under Boston’s 2:55</div>
             <div class="gs-v ok num" id="g-buf">-8:20</div>
           </div>
         </div>
@@ -1077,7 +1070,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
         </div>
         <span class="pill pill-now num">-927 ft net</span>
       </div>
-      <div class="chart-readout num" id="elev-readout">Drag across the elevation profile to see altitude and split at any mile</div>
+      <div class="chart-readout num" id="elev-readout">Tap a mile to see elevation and target time</div>
       <div class="chart-wrap" id="elev-wrap"></div>
       <div class="cp-grid" id="cp-grid"></div>
     </article>
@@ -1127,13 +1120,14 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
   </button>
 </nav>
 
-<script src="pulse-language.js?v=2"></script>
-<script src="pulse-history.js?v=2"></script>
-<script src="pulse-data.js?v=2"></script>
-<script src="pulse-charts.js?v=2"></script>
-<script src="pulse-recovery.js?v=2"></script>
-<script src="pulse-analysis.js?v=2"></script>
-<script src="pulse-view.js?v=2"></script>
+<script src="valley.js?v=3"></script>
+<script src="pulse-language.js?v=3"></script>
+<script src="pulse-history.js?v=3"></script>
+<script src="pulse-data.js?v=3"></script>
+<script src="pulse-charts.js?v=3"></script>
+<script src="pulse-recovery.js?v=3"></script>
+<script src="pulse-analysis.js?v=3"></script>
+<script src="pulse-view.js?v=3"></script>
 <script>
 const D = /*__DATA__*/null;
 const RACE_DATE = '2027-02-21';
@@ -1165,6 +1159,17 @@ const kmPaceToMi = s => {
 const cleanCopy = s => esc(planEnglish(s))
   .replace(/&lt;=/g, '≤').replace(/&gt;=/g, '≥').replace(/-&gt;/g, '→')
   .replace(/(\d:\d\d(?:[–-]\d:\d\d)?\/mi|\d+\s*bpm)/g, '<span class="nw">$1</span>');
+
+// Narrow screens stack the values of a row under their own column labels.
+function labelTables(parent) {
+  for (const table of parent.querySelectorAll('table')) {
+    const headers = Array.from(table.querySelectorAll('thead th'), el=>el.textContent);
+    table.classList.toggle('wide-data',headers.length>=5);
+    for (const row of table.querySelectorAll('tbody tr')) {
+      Array.from(row.cells).forEach((cell,i)=>cell.dataset.label=headers[i] || '');
+    }
+  }
+}
 
 // ── Tabs ──
 let progressDrawn = false, venturaDrawn = false, currentTab = 'weeks';
@@ -1251,7 +1256,7 @@ const localIso = (() => {
 const TODAY_ISO = localIso >= D.asof ? localIso : D.asof;
 
 $('#sync-txt').textContent = `COROS · ${fmtMD(D.asof)}`;
-const dLeft = Math.max(0, daysBetween(TODAY_ISO, RACE_DATE));
+const dLeft = daysBetween(TODAY_ISO, RACE_DATE);
 $('#top-cd').textContent = `${dLeft}d · Feb 21`;
 
 const weekTitle = w => ['Back to running','Building endurance','Controlled speed','A lighter week','Race pace practice','Sustained speed','Race rehearsal','Holding race pace','Easing back','Staying sharp','Race week'][w.n-1] || w.name;
@@ -1259,17 +1264,22 @@ const allWeeks = (D.weeks || []).map(w => ({w, m: matchWeek(w)}));
 let curIdx = allWeeks.findIndex(x => TODAY_ISO >= x.m.start && TODAY_ISO <= x.m.end);
 if (curIdx === -1) curIdx = TODAY_ISO < allWeeks[0].m.start ? 0 : allWeeks.length - 1;
 const curWk = allWeeks[curIdx];
+// The plan follows the local calendar. Only recorded data uses the last sync date.
+const upcomingRuns = allWeeks.flatMap(({m})=>m.matched)
+  .filter(x=>!x.run && x.day.date>=TODAY_ISO && x.day.kind!=='rest').map(x=>x.day);
 
 // ── Render Tab 1: Weekly Summary ──
 function renderSummary() {
   const {w, m} = curWk;
   const isPre = TODAY_ISO < m.start;
   $('#sum-phase').textContent = isPre ? `Starts ${fmtMD(m.start)} · ${w.phase}` : `Week ${w.n} of ${allWeeks.length} · ${w.phase}`;
-  $('#sum-dates').textContent = `${fmtMD(m.start)} – ${fmtMD(m.end)} · ${dLeft} days to race`;
+  $('#sum-dates').textContent = `${fmtMD(m.start)}–${m.start.slice(0,7)===m.end.slice(0,7)?Number(m.end.slice(-2)):fmtMD(m.end)}`;
+  $('#race-count').textContent = dLeft === 0 ? 'Race day' : `${Math.abs(dLeft)} day${Math.abs(dLeft)===1?'':'s'} ${dLeft>0?'to race':'since race'}`;
   $('#sum-title').textContent = weekTitle(w);
+  $('#race-map').innerHTML = valleyMap();
+  $('#week-ring').innerHTML = mileageRing(m.doneMi,m.planMi,'weeks');
   $('#sum-miles').innerHTML = `${m.doneMi.toFixed(1)}<span class="of"> / ${Number(m.planMi.toFixed(1))} mi</span>`;
-  $('#sum-sub').textContent = isPre ? 'Opens Mon' : `${Math.round((m.doneMi / Math.max(1, m.planMi)) * 100)}% complete`;
-  $('#sum-bar').style.width = `${Math.min(100, (m.doneMi / Math.max(1, m.planMi)) * 100)}%`;
+  $('#sum-sub').textContent = isPre ? 'Starts Monday' : m.doneMi < m.planMi ? (m.planMi-m.doneMi).toFixed(1)+' mi left' : 'Goal reached';
 
   $('#sum-strip').innerHTML = m.matched.map(x => {
     const isK = x.day.kind === 'quality' || x.day.kind === 'key' || x.day.kind === 'long' || x.day.kind === 'race';
@@ -1281,47 +1291,43 @@ function renderSummary() {
       x.day.kind === 'rest' ? 'rest' : ''
     ].filter(Boolean).join(' ');
     const miTxt = x.run ? `${x.run.mi.toFixed(1)}` : (x.day.mi ? `${x.day.mi}` : 'Rest');
-    return `<div class="ds-pill ${cls}"><span class="ds-dow">${fmtDOW(x.day.date).slice(0,1)}</span><span class="ds-mi num">${miTxt}</span><span class="ds-dot"></span></div>`;
+    return `<div class="ds-pill ${cls}"><span class="ds-dow">${fmtDOW(x.day.date)}</span><span class="ds-mi num">${miTxt}</span><span class="ds-dot"></span></div>`;
   }).join('');
 
   const nights = (D.sleep || []).filter(s => s.date <= D.asof).reverse();
   const lastSleep = nights.find(s => s.score > 0);
   const overnight = nights.find(s => s.hrAvg > 0);
   const recovery = D.fitness.recovery;
-  const nextDay = m.matched.find(x => !x.run && x.day.date >= TODAY_ISO && x.day.kind !== 'rest') || m.matched.find(x => !x.run && x.day.kind !== 'rest');
+  const nextDay = upcomingRuns[0];
   const nAnchor = m.keyDays.length;
-  const anchorTxt = m.keyDays.map(d => `${fmtDOW(d.date)} ${d.title}`).join(' · ');
+  const doneKeys = m.matched.filter(x=>x.run && m.keyDays.includes(x.day)).length;
+
 
   $('#sum-metrics').innerHTML = `
     <div class="m-tile">
-      <div class="m-k">${recovery != null ? 'Recovery' : 'Overnight heart rate'}</div>
+      <div class="m-k"><svg class="ic" aria-hidden="true"><use href="#i-fuel"/></svg>${recovery != null ? 'Recovery' : 'Heart rate'}</div>
       <div class="m-v num">${recovery != null ? esc(recovery) + '%' : overnight ? `${overnight.hrAvg} <span class="unit">bpm</span>` : '—'}</div>
-      <div class="m-s">${recovery != null ? esc(D.fitness.recLevel || 'COROS') : overnight ? `Avg · ${fmtMD(overnight.date)}` : 'No reading'}</div>
+      <div class="m-s">${recovery != null ? esc(D.fitness.recLevel || 'COROS') : overnight ? `Asleep · ${fmtMD(overnight.date)}` : 'No reading'}</div>
     </div>
     <div class="m-tile">
-      <div class="m-k">Last sleep</div>
+      <div class="m-k"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 16A10 10 0 0 1 8 3 10 10 0 1 0 20 16Z"/></svg>Sleep</div>
       <div class="m-v num">${lastSleep ? lastSleep.score : '—'}<span class="unit"> /100</span></div>
       <div class="m-s num">${lastSleep ? `${fmtHM(lastSleep.mins)} · ${fmtMD(lastSleep.date)}` : 'No reading'}</div>
     </div>
     <div class="m-tile">
-      <div class="m-k">Key workouts</div>
+      <div class="m-k"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Key runs</div>
       <div class="m-v num">${Number(m.qualMi.toFixed(1))} <span class="unit">mi</span></div>
-      <div class="m-s">${nAnchor} planned ${nAnchor === 1 ? 'session' : 'sessions'}</div>
+      <div class="m-s">${nAnchor ? doneKeys+' of '+nAnchor+' done':'None planned'}</div>
     </div>
-    <div class="m-tile">
-      <div class="m-k">Next run</div>
-      <div class="m-v">${nextDay ? fmtDOW(nextDay.day.date) : 'Done'}</div>
-      <div class="m-s">${nextDay ? esc(planEnglish(nextDay.day.title)) : 'Week complete'}</div>
-    </div>`;
-
+    `;
   $('#sum-gain').innerHTML = `
-    <div>
-      <div class="gain-k">This week’s focus</div>
-      <p class="gain-p">${esc(weekFocus(w))}</p>
+    <div class="next-plan">
+      <div class="gain-k">${runMark()}${nextDay?.date===TODAY_ISO?'Today’s run':'Next run'} <time>${nextDay ? fmtDOW(nextDay.date)+', '+fmtMD(nextDay.date) : ''}</time></div>
+      <p class="gain-p">${nextDay ? esc(planEnglish(nextDay.title)) : 'Training plan complete'}</p>
     </div>
     <div>
-      <div class="gain-k">Key sessions</div>
-      <p class="gain-p">${cleanCopy(anchorTxt || 'Aerobic recovery & strides')}</p>
+      <h3>This week’s focus</h3>
+      <p class="gain-p">${esc(weekFocus(w))}</p>
     </div>`;
 }
 
@@ -1372,7 +1378,7 @@ function renderWeekCard(item, idx, startOpen) {
     if (x.status === 'EXTRA') pills.push('<span class="pill pill-warn">Extra run</span>');
     if (x.bikes.length) {
       const bm = x.bikes.reduce((a,b) => a + b.mins, 0);
-      pills.push(`<span class="pill pill-sky">${bm} min Z1 bike</span>`);
+      pills.push(`<span class="pill pill-sky">${bm} min easy cycling</span>`);
     }
     const rightHtml = r
       ? `<div class="day-mi num">${r.mi.toFixed(2)} mi</div><div class="day-pace num">${fmtPace(r.pace)}/mi · ${r.hr} bpm</div>`
@@ -1382,7 +1388,7 @@ function renderWeekCard(item, idx, startOpen) {
     const splitsHtml = hasSplits ? `
       <div class="day-splits" hidden>
         <table class="split-tbl num">
-          <thead><tr><th>Lap</th><th class="r">Miles</th><th class="r">Pace</th><th class="r">On flat ground</th><th class="r">Bpm</th><th class="r">Up/down (ft)</th></tr></thead>
+          <thead><tr><th>Lap</th><th class="r">Miles</th><th class="r">Pace</th><th class="r">Flat pace</th><th class="r">Bpm</th><th class="r">Up/down (ft)</th></tr></thead>
           <tbody>${r.splits.map((s, si) => `<tr><td>${si+1}</td><td class="r">${s[0]}</td><td class="r">${fmtPace(s[1])}</td><td class="r">${fmtPace(s[7])}</td><td class="r">${s[2]||'—'}</td><td class="r">+${s[5]}/-${s[6]}</td></tr>`).join('')}</tbody>
         </table>
       </div>` : '';
@@ -1407,17 +1413,18 @@ function renderWeekCard(item, idx, startOpen) {
       <button class="wk-hd" type="button" data-wk-toggle="${w.n}" aria-expanded="${startOpen}">
         <div>
           <div class="wk-hd-top"><span class="wk-name">Week ${w.n} · ${esc(weekTitle(w))}</span>${badge}</div>
-          <div class="wk-sub">${fmtMD(m.start)} – ${fmtMD(m.end)} · ${esc(weekFocus(w))}</div>
+          <div class="wk-sub">${fmtMD(m.start)} – ${fmtMD(m.end)}${isCur?'':' · '+esc(weekFocus(w))}</div>
         </div>
-        <div class="wk-mi num">${m.doneMi > 0 ? `${m.doneMi.toFixed(1)} / ` : ''}${Number(m.planMi.toFixed(1))} mi<small>${Number(m.qualMi.toFixed(1))} mi key</small></div>
+        <div class="wk-mi num">${m.doneMi > 0 ? `${m.doneMi.toFixed(1)} / ` : ''}${Number(m.planMi.toFixed(1))} mi<small>${Number(m.qualMi.toFixed(1))} mi in key runs</small></div>
         <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>
       </button>
       <div class="wk-body" ${startOpen ? '' : 'hidden'}>
         <div class="wk-bar">
           <span class="wk-note">${cleanCopy(w.note || weekFocus(w))}</span>
-          <button class="copy-btn" type="button" data-copy-wk="${idx}">Copy TikTok summary</button>
+          ${m.matched.some(x=>x.run?.splits?.length)?'<small>Tap a completed run for laps</small>':''}
         </div>
         <div class="day-list">${daysHtml}</div>
+        <button class="copy-btn" type="button" data-copy-wk="${idx}">Copy TikTok summary</button>
       </div>
     </article>`;
 }
@@ -1437,6 +1444,7 @@ function renderWeeks() {
   }
   $('#active-list').innerHTML = active.map(a => renderWeekCard(a.item, a.idx, a.idx === curIdx)).join('');
 
+  labelTables($('#tab-weeks'));
   $('#completed-btn').addEventListener('click', () => {
     const list = $('#completed-list');
     const open = list.hidden;
@@ -1496,6 +1504,7 @@ function attachScrub(svg, xs, onIdx) {
 
 // ── Render Tab 2: Progress ──
 function renderProgress() {
+  const chartWidth = Math.max(300, Math.min(620, $('#ef-wrap').clientWidth - 12));
   const easyRuns = (D.runs || []).filter(r => r.mi >= 3.5 && r.hr >= 125 && r.hr <= 152 && r.gap >= 390 && r.gap <= 600);
   const lastLong = (D.runs || []).slice().reverse().find(r => r.date <= D.asof && r.mi >= 12);
   const lastLoad = (D.load || []).slice().reverse().find(a =>
@@ -1526,7 +1535,11 @@ function renderProgress() {
   const thrMi = kmPaceToMi(D.fitness.thr);
   const fitMsg = lastLoad?.[4] ? `${loadLabel} · ${lastLoad[4]}` : loadLabel;
 
-  $('#prog-sub').textContent = 'On January 23, the plan calls for 7 miles at 6:27 per mile, then 7 at 6:21. Keep your average heart rate at or below 166 beats per minute.';
+  const matched = pulseAnalysis(D).easy;
+  $('#prog-sub').textContent = matched.delta == null
+    ? 'Your next race rehearsal calls for 14 miles at marathon pace. Keep your average heart rate at or below 166 beats per minute.'
+    : (matched.delta === 0 ? 'Your easy pace held steady' : `You ran ${Math.abs(matched.delta)} seconds per mile ${matched.delta>0?'slower':'faster'}`) +
+      ` at the same heart rate over the last four weeks compared with the four before. Pulse shows the ${matched.n} pairs of runs behind that comparison.`;
   $('#read-grid').innerHTML = `
     <div class="read-tile">
       <div class="read-k">${D.fitness.mar ? 'COROS marathon estimate' : 'Last long run'}</div>
@@ -1543,12 +1556,12 @@ function renderProgress() {
     <div class="read-tile">
       <div class="read-k">Jan 23 practice goal</div>
       <div class="read-v num" style="color:var(--accent-hi)">14 mi at 6:24/mi</div>
-      <div class="read-s">Average heart rate at or below 166 bpm</div>
+      <div class="read-s">7 mi at 6:27, then 7 at 6:21 · 166 bpm or less</div>
     </div>`;
 
   // 1) Easy-run hill-adjusted pace
   if (easyRuns.length >= 2) {
-    const W = 560, H = 200, L = 48, R = 26, T = 14, B = 28;
+    const W = chartWidth, H = 200, L = 48, R = 26, T = 14, B = 28;
     const t0 = pDate(easyRuns[0].date).getTime(), t1 = pDate(easyRuns[easyRuns.length-1].date).getTime();
     const paces = easyRuns.map(r => r.gap);
     const pMin = Math.floor((Math.min(...paces) - 10)/15)*15, pMax = Math.ceil((Math.max(...paces) + 10)/15)*15;
@@ -1571,14 +1584,14 @@ function renderProgress() {
     const mTicks = [easyRuns[0].date, easyRuns[Math.floor(easyRuns.length/2)].date, easyRuns[easyRuns.length-1].date];
     $('#ef-wrap').innerHTML = `
       <svg class="chart-svg" id="ef-svg" viewBox="0 0 ${W} ${H}">
-        <defs><linearGradient id="g-ef" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity=".24"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
-        ${yTicks.map(p => `<line x1="${L}" y1="${y(p)}" x2="${W-R}" y2="${y(p)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(p)+4}" text-anchor="end" font-size="11" fill="#8b95a6">${fmtPace(p)}</text>`).join('')}
-        ${mTicks.map(d => `<text x="${x(d)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8b95a6">${fmtMD(d)}</text>`).join('')}
+        <defs><linearGradient id="g-ef" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".24"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+        ${yTicks.map(p => `<line x1="${L}" y1="${y(p)}" x2="${W-R}" y2="${y(p)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(p)+4}" text-anchor="end" font-size="11" fill="#a9abae">${fmtPace(p)}</text>`).join('')}
+        ${mTicks.map(d => `<text x="${x(d)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${fmtMD(d)}</text>`).join('')}
         <path d="${areaD}" fill="url(#g-ef)"/>
-        <path d="${lineD}" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="${lineD}" fill="none" stroke="var(--pace)" stroke-width="2.5" stroke-linecap="round"/>
         ${easyRuns.map(r => `<circle cx="${x(r.date).toFixed(1)}" cy="${y(r.gap).toFixed(1)}" r="3.5" fill="#94a3b8" opacity="0.75"/>`).join('')}
         <line id="ef-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.4)" stroke-dasharray="3 3" opacity="0"/>
-        <circle id="ef-dot" cx="0" cy="0" r="5.5" fill="#3b82f6" stroke="#fff" stroke-width="2" opacity="0"/>
+        <circle id="ef-dot" cx="0" cy="0" r="5.5" fill="var(--accent)" stroke="#fff" stroke-width="2" opacity="0"/>
       </svg>`;
     attachScrub($('#ef-svg'), easyRuns.map(r => x(r.date)), i => {
       const r = easyRuns[i], cx = x(r.date), cy = y(r.gap);
@@ -1591,7 +1604,7 @@ function renderProgress() {
   // 2) Continuous Fitness vs. Fatigue (Zero October Gap!)
   const ld = D.load || [];
   if (ld.length >= 2) {
-    const W = 560, H = 200, L = 42, R = 24, T = 14, B = 28;
+    const W = chartWidth, H = 200, L = 42, R = 24, T = 14, B = 28;
     const t0 = pDate(ld[0][0]).getTime(), t1 = pDate(ld[ld.length-1][0]).getTime();
     const vals = ld.flatMap(a => [a[1], a[2]]);
     const vMin = Math.max(0, Math.floor((Math.min(...vals) - 10)/20)*20);
@@ -1602,22 +1615,23 @@ function renderProgress() {
     const fitArea = `${fitD} L${x(ld[ld.length-1][0]).toFixed(1)},${H-B} L${x(ld[0][0]).toFixed(1)},${H-B} Z`;
     const fatD = ld.map((a,i) => `${i?'L':'M'}${x(a[0]).toFixed(1)},${y(a[1]).toFixed(1)}`).join(' ');
     const yTicks = [vMin, Math.round((vMin+vMax)/2), vMax];
-    const mTicks = ['2026-08-01','2026-09-01','2026-10-01','2026-11-01','2026-12-01'].filter(d => pDate(d).getTime() >= t0 && pDate(d).getTime() <= t1);
+    const months = [...new Set(ld.map(row => row[0].slice(0,7)+'-01'))].filter(d => pDate(d).getTime() >= t0 && pDate(d).getTime() <= t1);
+    const mTicks = months.filter((_, i)=>i % Math.ceil(months.length / Math.max(3,Math.floor((W-L-R)/41))) === 0);
     const vEl = $('#load-verdict');
     vEl.textContent = loadLabel;
     vEl.className = 'pill';
 
     $('#load-wrap').innerHTML = `
       <svg class="chart-svg" id="load-svg" viewBox="0 0 ${W} ${H}">
-        <defs><linearGradient id="g-fit" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity=".22"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
-        ${yTicks.map(v => `<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#8b95a6">${v}</text>`).join('')}
-        ${mTicks.map(d => `<text x="${x(d)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8b95a6">${MONTHS[pDate(d).getMonth()]}</text>`).join('')}
+        <defs><linearGradient id="g-fit" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+        ${yTicks.map(v => `<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#a9abae">${v}</text>`).join('')}
+        ${mTicks.map(d => `<text x="${x(d)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${MONTHS[pDate(d).getMonth()]}</text>`).join('')}
         <path d="${fitArea}" fill="url(#g-fit)"/>
-        <path d="${fitD}" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="${fatD}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" opacity="0.92"/>
+        <path d="${fitD}" fill="none" stroke="var(--accent-hi)" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="${fatD}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" opacity="0.92"/>
         <line id="ld-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.4)" stroke-dasharray="3 3" opacity="0"/>
-        <circle id="ld-fit" cx="0" cy="0" r="4.5" fill="#60a5fa" stroke="#fff" stroke-width="2" opacity="0"/>
-        <circle id="ld-fat" cx="0" cy="0" r="4.5" fill="#f59e0b" stroke="#fff" stroke-width="2" opacity="0"/>
+        <circle id="ld-fit" cx="0" cy="0" r="4.5" fill="var(--accent-hi)" stroke="#fff" stroke-width="2" opacity="0"/>
+        <circle id="ld-fat" cx="0" cy="0" r="4.5" fill="var(--ink)" stroke="#fff" stroke-width="2" opacity="0"/>
       </svg>`;
     attachScrub($('#load-svg'), ld.map(a => x(a[0])), i => {
       const a = ld[i], cx = x(a[0]);
@@ -1631,7 +1645,7 @@ function renderProgress() {
 
   // 3) Holding Race Pace 166 bpm or less
   if (mpEfforts.length) {
-    const W = 560, H = 200, L = 44, R = 28, T = 16, B = 28;
+    const W = chartWidth, H = 200, L = 44, R = 28, T = 16, B = 28;
     const hrs = mpEfforts.map(e => e.hr);
     const hMin = Math.min(148, Math.floor((Math.min(...hrs) - 4)/5)*5);
     const hMax = Math.max(176, Math.ceil((Math.max(...hrs) + 4)/5)*5);
@@ -1643,9 +1657,9 @@ function renderProgress() {
 
     $('#mp-wrap').innerHTML = `
       <svg class="chart-svg" id="mp-svg" viewBox="0 0 ${W} ${H}">
-        ${[hMin, 166, hMax].map(h => `<line x1="${L}" y1="${y(h)}" x2="${W-R}" y2="${y(h)}" stroke="${h===166?'#ef4444':'rgba(255,255,255,.07)'}" stroke-width="${h===166?1.5:1}" stroke-dasharray="${h===166?'4 4':''}"/><text x="${L-8}" y="${y(h)+4}" text-anchor="end" font-size="11" fill="${h===166?'#ef4444':'#8b95a6'}">${h}</text>`).join('')}
-        ${mpEfforts.map((e,i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(e.hr).toFixed(1)}" r="${Math.min(9.5, 4 + e.mi * 0.42).toFixed(1)}" fill="${e.hr<=166?'#22c55e':'#f59e0b'}" opacity="0.9"/>`).join('')}
-        ${mpEfforts.map((e,i) => (i===0||i===mpEfforts.length-1||i===Math.floor(mpEfforts.length/2)) ? `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8b95a6">${fmtMD(e.date)}</text>` : '').join('')}
+        ${[hMin, 166, hMax].map(h => `<line x1="${L}" y1="${y(h)}" x2="${W-R}" y2="${y(h)}" stroke="${h===166?'#bec3c6':'rgba(255,255,255,.07)'}" stroke-width="${h===166?1.5:1}" stroke-dasharray="${h===166?'4 4':''}"/><text x="${L-8}" y="${y(h)+4}" text-anchor="end" font-size="11" fill="${h===166?'#bec3c6':'#a9abae'}">${h}</text>`).join('')}
+        ${mpEfforts.map((e,i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(e.hr).toFixed(1)}" r="${Math.min(9.5, 4 + e.mi * 0.42).toFixed(1)}" fill="${e.hr<=166?'var(--heart)':'#301f2c'}" stroke="var(--heart)" stroke-width="1.5" opacity="0.94"/>`).join('')}
+        ${mpEfforts.map((e,i) => (i===0||i===mpEfforts.length-1||i===Math.floor(mpEfforts.length/2)) ? `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${fmtMD(e.date)}</text>` : '').join('')}
         <circle id="mp-sel" cx="0" cy="0" r="10" fill="none" stroke="#fff" stroke-width="2" opacity="0"/>
       </svg>`;
     attachScrub($('#mp-svg'), mpEfforts.map((_,i) => x(i)), i => {
@@ -1667,39 +1681,41 @@ function renderProgress() {
     $('#sleep-row').innerHTML = `
       <div class="sl-tile"><div class="sl-k">Avg score</div><div class="sl-v num">${avgScore}</div></div>
       <div class="sl-tile"><div class="sl-k">Avg sleep</div><div class="sl-v num">${fmtHM(avgMins)}</div></div>
-      <div class="sl-tile"><div class="sl-k">Sleep HR</div><div class="sl-v num">${avgHR || '—'}</div></div>
-      <div class="sl-tile"><div class="sl-k">HRV${lastHrv ? ` · ${fmtMD(lastHrv[0])}` : ''}</div><div class="sl-v num">${lastHrv ? `${lastHrv[1]} ms` : '—'}</div></div>`;
+      <div class="sl-tile"><div class="sl-k">Sleeping pulse</div><div class="sl-v num">${avgHR || '—'}</div></div>
+      <div class="sl-tile"><div class="sl-k">Heart rate variability${lastHrv ? ` · ${fmtMD(lastHrv[0])}` : ''}</div><div class="sl-v num">${lastHrv ? `${lastHrv[1]} ms` : '—'}</div></div>`;
     const vEl = $('#rec-verdict');
     vEl.textContent = `${sl.length} nights · through ${fmtMD(sl[sl.length-1].date)}`;
     vEl.className = 'pill';
 
-    const W = 560, H = 185, L = 42, R = 24, T = 14, B = 28;
+    const W = chartWidth, H = 200, L = 36, R = 36, T = 14, B = 28;
     const x = i => L + (i / (sl.length - 1)) * (W - L - R);
-    const yS = v => T + ((100 - v) / 60) * (H - T - B);
+    const floorScore = Math.min(40, 10*Math.floor(Math.min(...sl.map(n=>n.score))/10));
+    const yS = v => T + ((100 - v) / (100 - floorScore)) * (H - T - B);
     const hrs = sl.map(s => s.hrAvg).filter(Boolean);
-    const hMin = hrs.length ? Math.min(...hrs) - 3 : 42, hMax = hrs.length ? Math.max(...hrs) + 3 : 60;
+    const hMin = hrs.length ? Math.floor((Math.min(...hrs) - 3)/2)*2 : 42, hMax = hrs.length ? Math.ceil((Math.max(...hrs) + 3)/2)*2 : 60;
     const yH = v => T + ((hMax - v) / Math.max(1, hMax - hMin)) * (H - T - B);
-    const sPath = sl.map((s,i) => `${i?'L':'M'}${x(i).toFixed(1)},${yS(Math.max(40,s.score)).toFixed(1)}`).join(' ');
+    const sPath = sl.map((s,i) => `${i?'L':'M'}${x(i).toFixed(1)},${yS(s.score).toFixed(1)}`).join(' ');
     const sArea = `${sPath} L${x(sl.length-1).toFixed(1)},${H-B} L${x(0).toFixed(1)},${H-B} Z`;
     const hPts = sl.map((s,i) => s.hrAvg ? [i, x(i), yH(s.hrAvg)] : null).filter(Boolean);
-    const hPath = hPts.map((p,idx) => `${idx?'L':'M'}${p[1].toFixed(1)},${p[2].toFixed(1)}`).join(' ');
+    const hPath = hPts.map((p,idx) => `${idx && p[0]===hPts[idx-1][0]+1?'L':'M'}${p[1].toFixed(1)},${p[2].toFixed(1)}`).join(' ');
     const xTicks = [0, Math.floor(sl.length/2), sl.length - 1];
 
     $('#rec-wrap').innerHTML = `
       <svg class="chart-svg" id="rec-svg" viewBox="0 0 ${W} ${H}">
-        <defs><linearGradient id="g-sl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity=".22"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
-        ${[40,70,100].map(v => `<line x1="${L}" y1="${yS(v)}" x2="${W-R}" y2="${yS(v)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${yS(v)+4}" text-anchor="end" font-size="11" fill="#8b95a6">${v}</text>`).join('')}
-        ${xTicks.map(i => `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8b95a6">${fmtMD(sl[i].date)}</text>`).join('')}
+        <defs><linearGradient id="g-sl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--sleep)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--sleep)" stop-opacity="0"/></linearGradient></defs>
+        ${[floorScore,(100+floorScore)/2,100].map(v => `<line x1="${L}" y1="${yS(v)}" x2="${W-R}" y2="${yS(v)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${yS(v)+4}" text-anchor="end" font-size="11" fill="var(--sleep)">${v}</text>`).join('')}
+        ${hrs.length?[hMin,(hMin+hMax)/2,hMax].map(v=>`<text x="${W-R+8}" y="${yH(v)+4}" font-size="11" fill="var(--heart)">${v}</text>`).join(''):''}
+        ${xTicks.map(i => `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${fmtMD(sl[i].date)}</text>`).join('')}
         <path d="${sArea}" fill="url(#g-sl)"/>
-        <path d="${sPath}" fill="none" stroke="#60a5fa" stroke-width="2.2" stroke-linecap="round"/>
-        ${hPath ? `<path d="${hPath}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"/>` : ''}
+        <path d="${sPath}" fill="none" stroke="var(--sleep)" stroke-width="2.2" stroke-linecap="round"/>
+        ${hPath ? `<path d="${hPath}" fill="none" stroke="var(--heart)" stroke-width="2" stroke-linecap="round"/>` : ''}
         <line id="rec-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.4)" stroke-dasharray="3 3" opacity="0"/>
-        <circle id="rec-dot" cx="0" cy="0" r="5" fill="#60a5fa" stroke="#fff" stroke-width="2" opacity="0"/>
+        <circle id="rec-dot" cx="0" cy="0" r="5" fill="var(--sleep)" stroke="#fff" stroke-width="2" opacity="0"/>
       </svg>`;
     attachScrub($('#rec-svg'), sl.map((_,i) => x(i)), i => {
       const s = sl[i], cx = x(i);
       $('#rec-cur').setAttribute('x1', cx); $('#rec-cur').setAttribute('x2', cx); $('#rec-cur').setAttribute('opacity', '1');
-      $('#rec-dot').setAttribute('cx', cx); $('#rec-dot').setAttribute('cy', yS(Math.max(40,s.score))); $('#rec-dot').setAttribute('opacity', '1');
+      $('#rec-dot').setAttribute('cx', cx); $('#rec-dot').setAttribute('cy', yS(s.score)); $('#rec-dot').setAttribute('opacity', '1');
       $('#rec-readout').innerHTML = `<strong>${fmtMD(s.date)}</strong> · Sleep <strong>${s.score}</strong> (${fmtHM(s.mins)}) · Overnight heart rate <strong>${s.hrAvg || '—'} bpm</strong>`;
     });
   }
@@ -1712,25 +1728,26 @@ function renderProgress() {
       return `
         <div class="blk-card ${b.isCurrent ? 'is-cur' : ''}">
           <div class="blk-hd"><span class="blk-nm">${esc(b.name)}</span><span class="pill ${pCls}">${esc(b.outcome.replace('DNS','Did not start'))}</span></div>
-          <div class="blk-dt">${fmtMD(b.start)} – ${fmtMD(b.end)} · ${b.weeks} wks</div>
+          <div class="blk-dt">${fmtMD(b.start)} – ${fmtMD(b.end)} · ${b.weeks} weeks</div>
           <p class="blk-ap">${esc(planEnglish(b.approach))}</p>
         </div>`;
     }).join('');
 
     const fmtVal = (b, fn) => b.runs > 0 ? fn(b) : (b.isCurrent ? 'Starts Dec 7' : '—');
     const rows = [
-      ['Total miles', b => b.isCurrent ? `${b.totalMi.toFixed(0)}<small>of ${b.plannedMi.toFixed(0)} plan</small>` : `${b.totalMi.toFixed(0)} mi`],
+      ['Total miles', b => b.isCurrent ? `${b.totalMi.toFixed(0)}<small>of ${b.plannedMi.toFixed(0)} planned</small>` : `${b.totalMi.toFixed(0)} mi`],
       ['Avg miles / week', b => b.isCurrent && !b.runs ? `0.0<small>50.1 plan</small>` : `${b.avgWkMi.toFixed(1)} mi`],
       ['Time running', b => b.runs ? `${b.totalHrs.toFixed(1)} hrs<small>${b.avgWkHrs.toFixed(1)} h/wk</small>` : '—'],
       ['Easy pace on flat ground', b => b.avgEasyPace ? `${fmtPace(b.avgEasyPace)}/mi<small>${b.avgEasyHr} bpm avg</small>` : '—'],
       ['Heartbeats / mile<small>At the same pace, lower means less effort</small>', b => b.beatsPerMi ? `${b.beatsPerMi.toLocaleString()}` : '—'],
-      ['Avg long run (13+ mi)', b => b.longCount ? `${b.avgLongMi.toFixed(1)} mi<small>${b.longCount} long runs</small>` : '—'],
+      ['Avg long run (13+ mi)', b => b.longCount ? `${b.avgLongMi.toFixed(1)} mi<small>${b.longCount} long run${b.longCount===1?'':'s'}</small>` : '—'],
       ['Race-pace miles per long run', b => b.longCount ? `${b.avgLrMp.toFixed(1)} mi` : '—'],
-      ['Race-pace miles in all long runs', b => b.isCurrent ? `${b.lrMpTotal.toFixed(1)}<small>of ${b.plannedLrMp.toFixed(0)} plan</small>` : `${b.lrMpTotal.toFixed(1)} mi`]
+      ['Race-pace miles in all long runs', b => b.isCurrent ? `${b.lrMpTotal.toFixed(1)}<small>of ${b.plannedLrMp.toFixed(0)} planned</small>` : `${b.lrMpTotal.toFixed(1)} mi`]
     ];
     $('#blk-tbl').innerHTML = `
       <thead><tr><th>Metric</th>${blks.map(b => `<th${b.isCurrent?' style="color:var(--accent-hi)"':''}>${esc(b.name)}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(([lbl, fn]) => `<tr><td>${lbl}</td>${blks.map(b => `<td class="${b.isCurrent?'cur-col':''}">${fn(b)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+    labelTables($('#tab-progress'));
   }
 }
 
@@ -1766,7 +1783,7 @@ function updateGoal(secs) {
   $('#g-fin').textContent = fmtTime(secs);
   if ($('#px-goal')) { $('#px-goal').textContent=fmtTime(secs); $('#px-pace').textContent=fmtPace(avg); }
   $('#g-avg').textContent = `${fmtPace(avg)}/mi`;
-  $('#g-buf').textContent = `${buf>=0?'-':'+'}${fmtTime(Math.abs(buf))}`;
+  $('#g-buf').textContent = `${buf>=0?'':'+'}${fmtTime(Math.abs(buf))}`;
 
   const p1 = (currentSplits.cum[8] - currentSplits.cum[0]) / 8;
   const p2 = (currentSplits.cum[17] - currentSplits.cum[8]) / 9;
@@ -1818,21 +1835,25 @@ function renderVentura() {
   window.addEventListener('storage', e=>{ if(e.key==='venturaGoal') syncGoal() });
   slider.addEventListener('input', () => updateGoal(Number(slider.value)));
 
-  const W = 680, H = 200, L = 54, R = 28, T = 16, B = 28;
+  drawElevation();
+}
+
+function drawElevation() {
+  const W = Math.max(300, Math.min(950, $('#elev-wrap').clientWidth - 12)), H = 200, L = 54, R = 28, T = 16, B = 28;
   const x = m => L + (m / 26.2) * (W - L - R);
   const y = e => T + ((1050 - e) / 1050) * (H - T - B);
   const lineD = VENTURA_ELEV.map(([m,e],i) => `${i?'L':'M'}${x(m).toFixed(1)},${y(e).toFixed(1)}`).join(' ');
   const areaD = `${lineD} L${x(26.2).toFixed(1)},${H-B} L${x(0).toFixed(1)},${H-B} Z`;
   $('#elev-wrap').innerHTML = `
     <svg class="chart-svg" id="elev-svg" viewBox="0 0 ${W} ${H}">
-      <defs><linearGradient id="g-el" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6" stop-opacity=".26"/><stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
-      ${[0,500,1000].map(e => `<line x1="${L}" y1="${y(e)}" x2="${W-R}" y2="${y(e)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(e)+4}" text-anchor="end" font-size="11" fill="#8b95a6">${e.toLocaleString()} ft</text>`).join('')}
-      ${[0,8,13.1,20,26.2].map(m => `<text x="${x(m)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8b95a6">Mi ${m}</text>`).join('')}
+      <defs><linearGradient id="g-el" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".26"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+      ${[0,500,1000].map(e => `<line x1="${L}" y1="${y(e)}" x2="${W-R}" y2="${y(e)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(e)+4}" text-anchor="end" font-size="11" fill="#a9abae">${e.toLocaleString()} ft</text>`).join('')}
+      ${(W < 410 ? [0,8,13.1,26.2] : [0,8,13.1,20,26.2]).map(m => `<text x="${x(m)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">Mi ${m}</text>`).join('')}
       <path d="${areaD}" fill="url(#g-el)"/>
-      <path d="${lineD}" fill="none" stroke="#60a5fa" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="${x(8)}" cy="${y(849)}" r="4.5" fill="#fff" stroke="#3b82f6" stroke-width="2"/>
+      <path d="${lineD}" fill="none" stroke="var(--accent-hi)" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="${x(8)}" cy="${y(849)}" r="4.5" fill="#fff" stroke="var(--accent)" stroke-width="2"/>
       <line id="el-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.45)" stroke-dasharray="3 3" opacity="0"/>
-      <circle id="el-dot" cx="0" cy="0" r="5.5" fill="#3b82f6" stroke="#fff" stroke-width="2" opacity="0"/>
+      <circle id="el-dot" cx="0" cy="0" r="5.5" fill="var(--accent)" stroke="#fff" stroke-width="2" opacity="0"/>
     </svg>`;
   attachScrub($('#elev-svg'), VENTURA_ELEV.map(([m]) => x(m)), i => {
     const [m, e] = VENTURA_ELEV[i], cx = x(m), cy = y(e);
@@ -1846,6 +1867,16 @@ function renderVentura() {
 // Boot
 renderSummary();
 renderWeeks();
+// Refit the axes to their actual column when the screen rotates.
+for (const [id,draw] of [['#ef-wrap',renderProgress],['#elev-wrap',drawElevation]]) {
+  let lastWidth=0;
+  new ResizeObserver(([entry])=>{
+    const width=Math.round(entry.contentRect.width);
+    if (!width) return;
+    if (lastWidth && width!==lastWidth) draw();
+    lastWidth=width;
+  }).observe($(id));
+}
 $('#go-pulse').onclick = () => setTab('pulse');
 (() => {
   const hashTab = location.hash.slice(1);
