@@ -11,18 +11,18 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/ventura-touch.png">
 <link rel="preload" href="assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>html{background:#0d0d10;color-scheme:dark}</style>
-<link rel="stylesheet" href="pulse.css?v=15">
-<link rel="stylesheet" href="pulse-history.css?v=1">
+<link rel="stylesheet" href="pulse.css?v=16">
+<link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
 <script defer src="dashboard-motion.js?v=4"></script>
 <script defer src="pulse-language.js?v=3"></script>
-<script defer src="pulse-history.js?v=10"></script>
+<script defer src="pulse-history.js?v=11"></script>
 <script defer src="pulse-data.js?v=3"></script>
 <script defer src="pulse-charts.js?v=8"></script>
 <script defer src="pulse-recovery.js?v=4"></script>
 <script defer src="pulse-analysis.js?v=3"></script>
-<script defer src="pulse-view.js?v=10"></script>
-<script defer src="dashboard.js?v=5"></script>
+<script defer src="pulse-view.js?v=11"></script>
+<script defer src="dashboard.js?v=6"></script>
 </head>
 <body>
 <!--__SPRITE__-->
@@ -119,7 +119,7 @@
           </div>
           <span class="pill" id="ef-verdict">—</span>
         </div>
-        <div class="chart-readout num" id="ef-readout">Tap a dot to see a run</div>
+        <div class="chart-readout num" id="ef-readout">Tap or drag to inspect a run</div>
         <div class="chart-wrap" id="ef-wrap"></div>
         <div class="chart-leg">
           <span class="leg-i"><span class="leg-dot" style="background:#94a3b8"></span>Pace on flat ground</span>
@@ -140,29 +140,29 @@
         <div class="chart-readout num" id="load-readout">Tap a date to compare effort</div>
         <div class="chart-wrap" id="load-wrap"></div>
         <div class="chart-leg">
-          <span class="leg-i"><span class="leg-sw" style="background:var(--accent-hi)"></span>6 weeks</span>
-          <span class="leg-i"><span class="leg-sw" style="background:var(--ink)"></span>7 days</span>
+          <span class="leg-i"><span class="leg-sw" style="background:#79baff"></span>6 weeks</span>
+          <span class="leg-i"><span class="leg-sw" style="background:#75e2c9"></span>7 days</span>
         </div>
         <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
-        <p class="prog-detail" hidden>Higher numbers mean more work. Compare your last week with your six-week trend. Some readings are estimated from runs.</p>
+        <p class="prog-detail" hidden>Higher numbers mean more work. Compare your last week with your six-week trend. Shading shows the gap. Some readings are estimated from runs.</p>
       </article>
 
       <article class="chart-card">
         <div class="chart-top">
           <div>
             <h2 class="chart-h">Heart rate on fast runs</h2>
-            <p class="chart-plain">About 3+ mi at 6:45/mi or faster · Adjusted for hills</p>
+            <p class="chart-plain">2.8+ mi at 6:45/mi or faster · Adjusted for hills</p>
           </div>
           <span class="pill" id="mp-verdict">—</span>
         </div>
         <div class="chart-readout num" id="mp-readout">Tap a workout for details</div>
         <div class="chart-wrap" id="mp-wrap"></div>
         <div class="chart-leg">
-          <span class="leg-i"><span class="leg-dot" style="background:var(--heart)"></span>166 bpm or less</span>
-          <span class="leg-i"><span class="leg-dot" style="background:#f1a4bb1f;box-shadow:inset 0 0 0 1.5px var(--heart)"></span>Over 166 bpm</span>
+          <span class="leg-i"><span class="leg-dot" style="background:#81efd1"></span>166 bpm or less</span>
+          <span class="leg-i"><span class="leg-dot" style="background:#ff94b156;box-shadow:inset 0 0 0 1px #ff9eb9"></span>Over 166 bpm</span>
         </div>
         <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
-        <p class="prog-detail" hidden>Stretches of roughly 3 miles or more at 6:45 per mile or faster, adjusted for hills. The dashed line marks your limit of 166 bpm. Larger dots mean longer stretches.</p>
+        <p class="prog-detail" hidden>Stretches of 2.8 miles or more at 6:45 per mile or faster, adjusted for hills. The dashed line marks your limit of 166 bpm. Larger dots mean longer stretches.</p>
       </article>
 
       <article class="chart-card">
@@ -181,7 +181,7 @@
           <span class="leg-i"><span class="leg-sw" style="background:var(--heart)"></span>Sleeping pulse (bpm)</span>
         </div>
         <button class="prog-info" type="button" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
-        <p class="prog-detail" hidden>Sleep scores and overnight heart rate for up to 30 recorded nights.</p>
+        <p class="prog-detail" hidden>Bars show sleep scores on the left scale. The line shows sleeping heart rate on the right. Gaps mean missing readings.</p>
       </article>
     </div>
 
@@ -189,7 +189,7 @@
       <div class="chart-top" style="margin-bottom:4px">
         <div>
           <h2 class="chart-h">Marathon comparison</h2>
-          <p class="chart-plain">CIM = California International Marathon</p>
+          <p class="chart-plain">CIM · California International Marathon</p>
         </div>
 
       </div>
@@ -242,9 +242,10 @@
       </div>
 
       <div class="pace-overview">
-        <div class="pace-caption"><strong>Pace by mile</strong><span>Dashed line · goal pace</span></div>
-        <div id="pace-profile" role="img" aria-label="Higher bars show faster miles. Green bars are faster than average goal pace."></div>
+        <div class="pace-caption"><strong>Pace by mile</strong><span id="pace-selected">Tap a mile for target time</span></div>
+        <div id="pace-profile" role="group" aria-label="Higher bars show faster miles. Green bars are faster than average goal pace."></div>
         <div class="pace-axis"><span>Start</span><span>Mi 8</span><span>Mi 17</span><span>Finish</span></div>
+        <div class="pace-key"><span>Slower</span><span>Faster</span><span>Goal pace</span></div>
       </div>
       <div class="phase-grid" id="phase-grid"></div>
     </article>

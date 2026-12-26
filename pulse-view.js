@@ -122,20 +122,24 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
   function changeCards(){
     const count=easy.points.filter(p=>Math.sign(p.delta)===Math.sign(easy.delta)).length;
     return `<article class="px-card px-easy" id="easy-trend" tabindex="-1">
-        <div class="px-row">${heading('trend','Easy pace at the same effort')}${pill('easy','How easy runs are compared')}</div>
-        <h3>${easy.delta===null?'More runs needed':easy.delta===0?'Steady pace':'<b>'+Math.abs(easy.delta)+' sec</b> '+direction+' per mile'}</h3>
-        <p>${easy.delta===null?easy.summary:easy.delta===0?'The middle pace change was zero after adjusting for hills.':`<strong>${count} of ${easy.n}</strong> pairs ${direction}<span>Same bpm · hill-adjusted</span>`}</p>
+        <div class="px-row">${heading('trend','Easy pace at the same heart rate')}${pill('easy','How easy runs are compared')}</div>
+        <div class="px-signal">
+          <h3>${easy.delta===null?'More runs needed':easy.delta===0?'Steady pace':'<b>'+Math.abs(easy.delta)+'</b> sec/mi '+direction}</h3>
+          <p>${easy.delta===null?easy.summary:`<strong>${count} of ${easy.n} pairs ${direction}</strong><span>Adjusted for hills</span>`}</p>
+        </div>
         <div class="px-legend"><span>Last 28 days</span><span>Previous 28 days</span></div>
         <div id="px-easy-chart"></div>
-        <div class="px-insight">${easy.delta>0?'Use the same route and heart rate to check for improvement.':easy.delta==null?'Record heart rate on a familiar easy run.':'Repeat your route at the same effort to check your pace.'}</div>
+        <div class="px-insight">${easy.delta==null?'Record heart rate on a familiar easy run.':'Repeat the same route and effort to check your pace.'}</div>
       </article>
       <article class="px-card px-mp" id="race-trend" tabindex="-1">
         <div class="px-row">${heading('heart','Heart rate near race pace')}${pill('mp','How fast stretches are selected')}</div>
-        <h3>${latest?`<b>${latest.hr} bpm</b> ${diff===0?'on race target':Math.abs(diff)+(diff>0?' above':' below')+' race target'}`:'Waiting for a longer effort'}</h3>
-        <p>${latest?`<strong>${latest.mi} mi · ${clock(latest.pace)}/mi</strong><span>${fmtMD(latest.date)} · hill-adjusted</span>`:mp.summary}</p>
-        <div class="px-legend"><span>Fast stretches</span><span>Race target · 166 bpm</span></div>
+        <div class="px-signal">
+          <h3>${latest?`<b>${latest.hr}</b> bpm · ${diff===0?'on target':Math.abs(diff)+(diff>0?' above':' below')+' target'}`:'Waiting for a longer effort'}</h3>
+          <p>${latest?`<strong>${latest.mi} mi · ${clock(latest.pace)}/mi</strong><span>${fmtMD(latest.date)} · adjusted for hills</span>`:mp.summary}</p>
+        </div>
+        <div class="px-legend"><span>Fast stretches</span><span>Target · 166 bpm</span></div>
         <div id="px-mp-chart"></div>
-        <div class="px-insight">${latest&&mp.best.under?`<strong>${mp.best.under} mi · ${fmtMD(mp.best.date)}</strong><span>Longest at ≤166 bpm</span>`:''}${latest&&diff>0?'Ease off above your workout limit.':'Track miles within the limit as efforts get longer.'}</div>
+        <div class="px-insight">${latest&&mp.best.under?`Longest at or below 166 bpm <strong>${mp.best.under} mi · ${fmtMD(mp.best.date)}</strong>`:'Track miles within the limit as efforts get longer.'}</div>
       </article>`;
   }
 
@@ -184,8 +188,11 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
     const format=paired?clock:v=>v;
     const all=paired?points.flatMap(p=>[p.pace,p.priorPace]):[166,...points.map(p=>p.hr)];
     const min=Math.min(...all),max=Math.max(...all);
-    const step=paired?Math.max(15,Math.ceil((max-min)/45)*15):Math.max(3,Math.ceil((max-min)/3));
-    const low=Math.floor(min/step)*step, high=low+step*4;
+    // Four grid intervals, with enough room for the outermost selected dot.
+    const quantum=paired?15:1;
+    const low=Math.floor(min/quantum)*quantum;
+    const step=Math.max(paired?15:3,Math.ceil((max-low)/(4*quantum))*quantum);
+    const high=low+step*4;
     const y=v=>100*(paired?v-low:high-v)/(high-low);
     const x=i=>100*(i+.5)/points.length;
     const dots=points.map((p,i)=>[x(i),y(paired?p.pace:p.hr)]);
@@ -206,17 +213,19 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
       <path d="M0 ${y(166)}H100" stroke="#c0c9d3" stroke-width="1.3" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
       </svg>`;
     const ticks=new Set([0,Math.floor(points.length/2),points.length-1]);
+    const fields=paired?['Recent','Earlier','Heart rate']:['Stretch','Pace','Heart rate'];
     el.innerHTML=`<div class="px-plot">${grid}${draw}
       ${points.map((p,i)=>{
         const top=dots[i][1],other=paired?y(p.priorPace):0;
         return `<button tabindex="-1" aria-pressed="false" aria-label="${label(p)}" style="width:${100/points.length}%">
-          ${paired?`<i class="px-thread" style="top:${Math.min(top,other)}%;height:${Math.abs(top-other)}%"></i>
+          ${paired?`<i class="px-thread" style="top:${Math.min(top,other)}%;height:${Math.abs(top-other)}%;--to:${top<other?0:180}deg"></i>
           <i class="px-dot older" style="top:${other}%"></i>`:''}
           <i class="px-dot" style="top:${top}%"></i>
           ${ticks.has(i)?`<span>${fmtMD(p.date)}</span>`:''}
         </button>`;
-      }).join('')}</div><div class="px-readout"></div>`;
+      }).join('')}</div><div class="px-readout">${fields.map(label=>`<span><small>${label}</small><strong></strong></span>`).join('')}</div>`;
     const buttons=dashboardUI.series(el.firstElementChild,highlight);
+    const values=el.lastElementChild.querySelectorAll('strong');
     let highlighted=-1;
     function highlight(i){
       if (i===highlighted) return;
@@ -227,7 +236,12 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
       buttons[i].tabIndex=0;
       buttons[i].setAttribute('aria-pressed','true');
       highlighted=i;
-      el.lastElementChild.textContent=buttons[i].getAttribute('aria-label').replaceAll(' bpm',' bpm').replaceAll(' mi ',' mi ');
+      const p=points[i];
+      values[0].previousElementSibling.textContent=(paired?'Recent · ':'')+fmtMD(p.date);
+      if(paired) values[1].previousElementSibling.textContent='Earlier · '+fmtMD(p.priorDate);
+      values[0].textContent=paired?clock(p.pace)+'/mi':p.mi+' mi';
+      values[1].textContent=clock(paired?p.priorPace:p.pace)+'/mi';
+      values[2].textContent=p.hr+' bpm';
     }
     highlight(points.length-1);
   }
@@ -304,7 +318,7 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
       section.className='px-quick-detail '+(paired?'px-easy':'px-mp');
       const plot=document.createElement('div');
       const copy=selector=>source.querySelector(selector).cloneNode(true);
-      section.append(copy('h3'),copy('p'),copy('.px-legend'),plot,copy('.px-insight'));
+      section.append(copy('.px-signal'),copy('.px-legend'),plot,copy('.px-insight'));
       body.replaceChildren(section);
       trend(plot,paired?easy.points:mp.points,paired);
     }
@@ -341,7 +355,7 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
         '<p>Heat, weather and fatigue can still affect pace.</p>');break;
       case 'mp':
         open('Effort near race pace',guide([
-          ['Race goal',find('#px-pace').textContent+' per mile · 166 bpm max. Some workouts have lower limits.'],
+          ['Race goal',find('#px-pace').textContent+' per mile · 166 bpm max. Ease off if you exceed your workout limit, which may be lower.'],
           ['Each dot','One stretch of 3+ mi on a run of 12+ mi, in date order'],
           ['Pace','6:35/mi or faster on average, adjusted for hills'],
           ['Breaks','Laps under 0.4 mi or slower than 6:45/mi end a stretch.'],

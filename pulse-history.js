@@ -261,24 +261,41 @@ window.pulseHistory = function(el,D,patterns) {
     if (['hr','gain','score','heart','low','hrv','load','longLoad'].includes(key)) return rounded(n);
     return mi(n);
   }
+  // Compare lengths only within a common unit. Keep a single scale for
+  // all run types, and another for the five heart rate ranges.
+  function measure(value,peak,ink) {
+    if (!Number.isFinite(value) || !peak) return '';
+    return `<span class="ph-meter" aria-hidden="true" style="--ink-bar:${ink}"><i style="width:${100*value/peak}%"></i></span>`;
+  }
   function comparison() {
     const prior=Math.min(3,length-1);
     const weeks=matchDays?build(prior+1,weekdays):history.slice(-prior-1);
     const latest=weeks.at(-1);
     const previous=weeks.slice(0,-1);
+    const priorMean=key=>avg(previous.map(w=>w[key]));
+    const scales=new Map();
+    for (const index of [1,2]){
+      const peak=Math.max(0,...groups[index].flatMap(k=>[latest[k],priorMean(k)]));
+      groups[index].forEach((k,i)=>scales.set(k,[peak,palettes[index][i]]));
+    }
     const rows=categories.map(([heading,items])=>`<tbody><tr class="ph-group"><th colspan="4" scope="rowgroup">${heading}</th></tr>${
       items.map(([key,label])=>{
-        const value=latest[key], mean=avg(previous.map(w=>w[key]));
+        const value=latest[key], mean=priorMean(key);
         const factor=key==='pace'?60:key==='minutes'||key==='sleep'||['hr','gain','score','heart','low','hrv','load','longLoad'].includes(key)?1:10;
         // Subtract at display precision so displayed changes agree with the two values.
         const delta=value==null||mean==null?null:(Math.round(value*factor)-Math.round(mean*factor))/factor;
         const difference=delta==null?'—':delta===0?'0':(delta<0?'−':'+')+compareValue(key,Math.abs(delta),true);
-        return `<tr data-metric="${key}"><th scope="row">${label}</th><td>${compareValue(key,value)}</td><td>${compareValue(key,mean)}</td><td>${difference}</td></tr>`;
+        const [peak,ink]=scales.get(key) || [['miles','minutes','count','longest','gain','load','longLoad'].includes(key)?Math.max(value,mean):0,'#87cbff'];
+        const bars=Number.isFinite(value)&&Number.isFinite(mean)&&peak>0;
+        return `<tr data-metric="${key}"><th scope="row">${label}</th>
+          <td>${compareValue(key,value)}${bars?measure(value,peak,ink):''}</td>
+          <td>${compareValue(key,mean)}${bars?measure(mean,peak,'#b1b9cc'):''}</td>
+          <td>${difference}</td></tr>`;
       }).join('')}</tbody>`).join('');
     const through=weekdays===1?'Monday':'Mon–'+weekday;
     const weekText=prior===1?'week':'weeks';
-    const description=matchDays ? `${through} compared with the same days in the prior ${prior} ${weekText}.` :
-      `Through ${date(D.asof)} compared with the prior ${prior} full ${weekText}.`;
+    const description=matchDays ? `${through} · matching days in the last ${prior} ${weekText}` :
+      `Through ${date(D.asof)} vs. ${prior} full ${weekText}`;
     return `<div class="ph-explain"><p>${description}</p>
       ${weekdays<7 && prior ? `<button type="button" class="ph-match" aria-label="Compare the same days of the week" aria-pressed="${matchDays}"><i></i>Same days</button>`:''}</div>
       <div class="ph-pane ph-compare-wrap" role="region" tabindex="0" aria-label="Weekly comparisons, scroll for all metrics">
@@ -301,7 +318,7 @@ window.pulseHistory = function(el,D,patterns) {
       for (const [i] of order.slice(0,1000-sum(tenths,x=>x))) tenths[i]++;
       return `<section><h4>${title}</h4>
         <div class="ph-stripe" aria-hidden="true" style="background:linear-gradient(to right,${paint})"></div>
-        ${labels.map((label,i)=>`<div class="ph-fact"><span><i style="background:${tones[i]}"></i>${label}</span>
+        ${labels.map((label,i)=>`<div class="ph-fact"><span><i style="background:${tones[i]}"></i>${label}${measure(values[i],total,tones[i])}</span>
           <b>${mi(values[i])} ${unit}</b><span>${tenths[i]/10}%</span></div>`).join('')}</section>`;
     };
     const byMonth=months.map(m=>sum(runs.filter(r=>r.date.startsWith(m)),r=>r.miles));
@@ -358,6 +375,7 @@ window.pulseHistory = function(el,D,patterns) {
 
   function sessionList({quality}) {
     if (!quality.length) return '<p class="ph-note">No speed workouts or long runs in this period.</p>';
+    const farthest=Math.max(...quality.map(r=>r.miles));
     return `<div class="ph-pane ph-log-wrap" role="region" tabindex="0" aria-label="Speed workouts and long runs">
       <table class="ph-log" aria-label="Session details">
       ${tableHead(['Workout','Miles','Pace /mi','Avg bpm'])}
@@ -365,7 +383,7 @@ window.pulseHistory = function(el,D,patterns) {
         const peak=Math.max(0,...r.splits.map(s=>s[3]||0));
         const type=r.type==='long'?'Long':'Speed';
         return `<tr><th scope="row"><b class="ph-${r.type}">${date(r.date)} · ${type}</b><small>${safe(r.name)}</small></th>
-          <td>${r.miles.toFixed(2)}<small>${r.gain==null?'—':r.gain+' ft'}</small></td>
+          <td>${r.miles.toFixed(2)}${measure(r.miles,farthest,palettes[1][types.indexOf(r.type)])}<small>${r.gain==null?'—':r.gain+' ft'}</small></td>
           <td>${pace(r.pace)}</td>
           <td>${r.hr??'—'}<small>${peak?'Max '+peak:'—'}</small></td></tr>`;
       }).join('')}</tbody></table></div>

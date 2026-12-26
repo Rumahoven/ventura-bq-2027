@@ -182,6 +182,18 @@ function cueLine(value) {
   return esc(value).replace(/ (bpm|mi|g|sec|min|km)\b/g, '\u00a0$1');
 }
 
+// Scale each interval by its prescribed duration or distance, as in Pulse.
+let weekSessions;
+function effortStrip(day,blocks) {
+  if (!blocks.length) return '';
+  weekSessions ??= pulseSessions(D);
+  const steps=weekSessions.steps(day);
+  const segments=steps.length>1 ? steps.map(({weight,level,name})=>({
+    weight, type:name==='Progression'?'ramp':level===1?'fast':level<.3?'easy':'build'
+  })) : blocks.map(type=>({type,weight:type==='jog' ? .3 : 1}));
+  return `<span class="run-profile" aria-hidden="true">${segments.map(({type,weight})=>`<i class="${type}" style="flex-grow:${weight}"></i>`).join('')}</span>`;
+}
+
 function renderSummary() {
   const {w, m} = curWk;
   const isPre = TODAY_ISO < m.start;
@@ -248,7 +260,7 @@ function renderSummary() {
     const carbs=rows.find(r=>r.label==='Carbs')?.value;
     const pace=limit?cue.split(' · ').filter(c=>!c.endsWith(' jog')).join(' · '):cue;
     const targets=[pace,limit&&!cue.includes(limit)?limit:''].filter(Boolean);
-    const profile=blocks.length?`<span class="run-profile" aria-hidden="true">${blocks.map(c=>`<i class="${c}"></i>`).join('')}</span>`:'';
+    const profile=effortStrip(day,blocks);
     return `<div class="focus-item ${logged?'logged':up?'upcoming':''}">
       <button class="focus-row" aria-expanded="false" type="button" data-focus="${items.indexOf(x)}">
         <span class="focus-date">${fmtDOW(day.date)}<small>${status}</small></span>
@@ -446,7 +458,7 @@ function weekBody(idx) {
         <span class="day-date">${fmtDOW(d.date)}<small>${fmtMD(d.date)}</small></span>
         <span class="day-main"><span class="day-title">${r?'<svg class="ic" aria-label="Completed"><use href="#i-check"/></svg>':''}${esc(name)}</span>
           ${sub?`<span class="day-detail">${cueLine(sub)}</span>`:''}
-          ${blocks.length&&!r?`<span class="run-profile" aria-hidden="true">${blocks.map(type=>`<i class="${type}"></i>`).join('')}</span>`:''}
+          ${r?'':effortStrip(d,blocks)}
         </span>
         <span class="day-mi num">${miles?miles+' <small>mi</small>':''}</span>
         ${expandable?'<svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg>':''}
@@ -691,150 +703,154 @@ function renderProgress() {
 }
 
 function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl}) {
-  // 1) Easy-run hill-adjusted pace
-  if (easyRuns.length >= 2) {
-    const W = chartWidth, H = W < 470 ? 148 : 190, L = 48, R = 26, T = 14, B = 28;
-    const t0 = pDate(easyRuns[0].date).getTime(), t1 = pDate(easyRuns[easyRuns.length-1].date).getTime();
-    const paces = easyRuns.map(r => r.gap);
-    const pMin = Math.floor((Math.min(...paces) - 10)/15)*15, pMax = Math.ceil((Math.max(...paces) + 10)/15)*15;
-    const x = d => L + ((pDate(d).getTime() - t0) / Math.max(1, t1 - t0)) * (W - L - R);
-    const y = p => T + ((p - pMin) / Math.max(1, pMax - pMin)) * (H - T - B);
-    const roll = easyRuns.map((_, i) => {
-      const sl = easyRuns.slice(Math.max(0, i - 4), i + 1);
-      return Math.round(sl.reduce((a,r) => a + r.gap, 0) / sl.length);
+  const W = chartWidth, H = W < 470 ? 154 : 192;
+  const L=37, R=W-25, T=12, B=H-24, depth=B-T;
+  const axis='#bdbfc9';
+  const pt=([x,y])=>x.toFixed(1)+','+y.toFixed(1);
+  // Monotone tangents give a smooth trace through the measured points without
+  // introducing new highs or lows. Duplicate dates draw a vertical segment.
+  function trace(points) {
+    if(!points.length) return '';
+    const slopes=points.slice(1).map(([x,y],i)=>(y-points[i][1])/(x-points[i][0]||1));
+    const tangent=i=>{
+      const a=slopes[i-1],b=slopes[i];
+      return a*b>0?2*a*b/(a+b):0;
+    };
+    return points.reduce((path,[x,y],i)=>{
+      if(!i) return 'M'+pt([x,y]);
+      const [u,v]=points[i-1], d=(x-u)/3;
+      return path+'C'+pt([u+d,v+d*tangent(i-1)])+' '+pt([x-d,y-d*tangent(i)])+' '+pt([x,y]);
+    },'');
+  }
+  const gradient=(id,color,top,bottom)=>`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${color}" stop-opacity="${top}"/><stop offset="1" stop-color="${color}" stop-opacity="${bottom}"/></linearGradient>`;
+  const path=(d,color,width=2)=>`<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const text=(x,y,value,anchor='middle',color=axis)=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="11" fill="${color}">${value}</text>`;
+  const horizontal=(y,label,color=axis)=>`<path d="M${L},${y}H${R}" stroke="#ffffff17"/>${text(L-7,y+4,label,'end',color)}`;
+  const dates=(xs,labels)=>{
+    const end=xs.length-1;
+    return labels.map((d,i)=>i===0||i===end||i===Math.floor(end/2)&&Math.min(xs[i]-xs[0],xs[end]-xs[i])>49
+      ?text(xs[i],H-5,fmtMD(d)):'').join('');
+  };
+  const byDate=labels=>{
+    const start=+pDate(labels[0]), span=+pDate(labels[labels.length-1])-start;
+    return labels.map(d=>span?L+(R-L)*(pDate(d)-start)/span:(L+R)/2);
+  };
+  const dot=(x,y,r,fill,stroke='none',width=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${width}"/>`;
+  const series=(id,label,xs,content,inspect)=>{
+    const wrap=$('#'+id+'-wrap');
+    wrap.innerHTML=`<svg class="chart-svg" id="${id}-svg" role="img" aria-label="${label}" viewBox="0 0 ${W} ${H}">${content}
+      <g class="position-indicator"></g></svg>`;
+    const svg=wrap.firstElementChild, marker=svg.lastElementChild;
+    if(!selectedPoints.has(svg.id) && id!=='mp') {
+      $('#'+id+'-readout').innerHTML=inspect(xs.length-1).caption;
+    }
+    attachScrub(svg,xs,i=>{
+      const {marks,caption}=inspect(i);
+      marker.innerHTML=`<path d="M${xs[i]},${T}V${B}" stroke="#ffffff70" stroke-dasharray="3 3"/>${marks}`;
+      $('#'+id+'-readout').innerHTML=caption;
     });
-    const diff = roll[Math.min(4, roll.length - 1)] - roll[roll.length - 1];
-    const vEl = $('#ef-verdict');
-    vEl.textContent = diff > 3 ? `${diff}s/mi faster` : diff < -3 ? `${Math.abs(diff)}s/mi slower` : 'Holding steady';
-    if (roll.length >= 10) vEl.textContent += ' since '+fmtMD(easyRuns[0].date);
-    else vEl.textContent='Waiting for 10 runs';
-    vEl.className = 'pill ' + (diff >= 0 ? 'pill-done' : 'pill-warn');
-
-    const lineD = easyRuns.map((r,i) => `${i?'L':'M'}${x(r.date).toFixed(1)},${y(roll[i]).toFixed(1)}`).join(' ');
-    const areaD = `${lineD} L${x(easyRuns[easyRuns.length-1].date).toFixed(1)},${H-B} L${x(easyRuns[0].date).toFixed(1)},${H-B} Z`;
-    const yTicks = [pMin, Math.round((pMin+pMax)/2), pMax];
-    const mTicks = [easyRuns[0].date, easyRuns[Math.floor(easyRuns.length/2)].date, easyRuns[easyRuns.length-1].date];
-    $('#ef-wrap').innerHTML = `
-      <svg class="chart-svg" id="ef-svg" viewBox="0 0 ${W} ${H}">
-        <defs><linearGradient id="g-ef" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".24"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
-        ${yTicks.map(p => `<line x1="${L}" y1="${y(p)}" x2="${W-R}" y2="${y(p)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(p)+4}" text-anchor="end" font-size="11" fill="#a9abae">${fmtPace(p)}</text>`).join('')}
-        ${mTicks.map(d => `<text x="${x(d)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${fmtMD(d)}</text>`).join('')}
-        <path d="${areaD}" fill="url(#g-ef)"/>
-        <path d="${lineD}" fill="none" stroke="var(--pace)" stroke-width="2.5" stroke-linecap="round"/>
-        ${easyRuns.map(r => `<circle cx="${x(r.date).toFixed(1)}" cy="${y(r.gap).toFixed(1)}" r="3.5" fill="#94a3b8" opacity="0.75"/>`).join('')}
-        <line id="ef-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.4)" stroke-dasharray="3 3" opacity="0"/>
-        <circle id="ef-dot" cx="0" cy="0" r="5.5" fill="var(--accent)" stroke="#fff" stroke-width="2" opacity="0"/>
-      </svg>`;
-    attachScrub($('#ef-svg'), easyRuns.map(r => x(r.date)), i => {
-      const r = easyRuns[i], cx = x(r.date), cy = y(r.gap);
-      $('#ef-cur').setAttribute('x1', cx); $('#ef-cur').setAttribute('x2', cx); $('#ef-cur').setAttribute('opacity', '1');
-      $('#ef-dot').setAttribute('cx', cx); $('#ef-dot').setAttribute('cy', cy); $('#ef-dot').setAttribute('opacity', '1');
-      $('#ef-readout').innerHTML = `<strong>${fmtMD(r.date)}</strong> · ${r.mi.toFixed(1)} mi · Adjusted for hills <strong>${fmtPace(r.gap)}/mi</strong> (recorded ${fmtPace(r.pace)}/mi) · ${r.hr} bpm`;
+  };
+  const pin=(x,y,fill)=>dot(x,y,4.25,fill,'#fff',1.6);
+  if(easyRuns.length>=2){
+    const labels=easyRuns.map(r=>r.date), xs=byDate(labels), paces=easyRuns.map(r=>r.gap);
+    const low=Math.floor((Math.min(...paces)-10)/15)*15;
+    const high=Math.ceil((Math.max(...paces)+10)/15)*15;
+    const y=p=>T+depth*(p-low)/(high-low);
+    const roll=paces.map((_,i)=>{
+      const recent=paces.slice(Math.max(0,i-4),i+1);
+      return Math.round(recent.reduce((a,v)=>a+v,0)/recent.length);
     });
+    const diff=roll[Math.min(4,roll.length-1)]-roll[roll.length-1];
+    const change=diff>3?`${diff}s/mi faster`:diff < -3?`${Math.abs(diff)}s/mi slower`:'Holding steady';
+    $('#ef-verdict').textContent=roll.length>=10?change+' since '+fmtMD(labels[0]):'Waiting for 10 runs';
+    const line=trace(roll.map((p,i)=>[xs[i],y(p)]));
+    series('ef','Pace adjusted for hills and five-run average',xs,`
+      <defs>${gradient('ef-fill','#5fb5ff',.37,.01)}</defs>
+      ${[low,(low+high)/2,high].map(v=>horizontal(y(v),fmtPace(v))).join('')}
+      ${dates(xs,labels)}
+      <path d="${line}L${R} ${B}H${L}Z" fill="url(#ef-fill)"/>
+      ${paces.map((p,i)=>dot(xs[i],y(p),2.55,'#b2c4e784')).join('')}
+      ${path(line,'#89cdff',2.4)}
+      ${dot(xs[xs.length-1],y(roll[roll.length-1]),3.3,'#8cd7ff','#162137',1.2)}`,i=>{
+        const r=easyRuns[i];
+        return {marks:pin(xs[i],y(r.gap),'#77beff'),caption:`<strong>${fmtMD(r.date)}</strong> · ${r.mi.toFixed(1)} mi · ${r.hr} bpm<br>Flat <strong>${fmtPace(r.gap)}/mi</strong> · Recorded ${fmtPace(r.pace)}/mi`};
+      });
   }
 
-  // 2) Short and long-term training load
-  const ld = D.load || [];
-  if (ld.length >= 2) {
-    const W = chartWidth, H = W < 470 ? 148 : 190, L = 42, R = 24, T = 14, B = 28;
-    const t0 = pDate(ld[0][0]).getTime(), t1 = pDate(ld[ld.length-1][0]).getTime();
-    const vals = ld.flatMap(a => [a[1], a[2]]);
-    const vMin = Math.max(0, Math.floor((Math.min(...vals) - 10)/20)*20);
-    const vMax = Math.ceil((Math.max(...vals) + 10)/20)*20;
-    const x = d => L + ((pDate(d).getTime() - t0) / Math.max(1, t1 - t0)) * (W - L - R);
-    const y = v => T + ((vMax - v) / Math.max(1, vMax - vMin)) * (H - T - B);
-    const fitD = ld.map((a,i) => `${i?'L':'M'}${x(a[0]).toFixed(1)},${y(a[2]).toFixed(1)}`).join(' ');
-    const fitArea = `${fitD} L${x(ld[ld.length-1][0]).toFixed(1)},${H-B} L${x(ld[0][0]).toFixed(1)},${H-B} Z`;
-    const fatD = ld.map((a,i) => `${i?'L':'M'}${x(a[0]).toFixed(1)},${y(a[1]).toFixed(1)}`).join(' ');
-    const yTicks = [vMin, Math.round((vMin+vMax)/2), vMax];
-    const months = [...new Set(ld.map(row => row[0].slice(0,7)+'-01'))].filter(d => pDate(d).getTime() >= t0 && pDate(d).getTime() <= t1);
-    const mTicks = months.filter((_, i)=>i % Math.ceil(months.length / Math.max(3,Math.floor((W-L-R)/41))) === 0);
-    const vEl = $('#load-verdict');
-    vEl.textContent = loadLabel;
-    vEl.className = 'pill';
-
-    $('#load-wrap').innerHTML = `
-      <svg class="chart-svg" id="load-svg" viewBox="0 0 ${W} ${H}">
-        <defs><linearGradient id="g-fit" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--accent)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
-        ${yTicks.map(v => `<line x1="${L}" y1="${y(v)}" x2="${W-R}" y2="${y(v)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#a9abae">${v}</text>`).join('')}
-        ${mTicks.map(d => `<text x="${x(d)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${MONTHS[pDate(d).getMonth()]}</text>`).join('')}
-        <path d="${fitArea}" fill="url(#g-fit)"/>
-        <path d="${fitD}" fill="none" stroke="var(--accent-hi)" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="${fatD}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" opacity="0.92"/>
-        <line id="ld-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.4)" stroke-dasharray="3 3" opacity="0"/>
-        <circle id="ld-fit" cx="0" cy="0" r="4.5" fill="var(--accent-hi)" stroke="#fff" stroke-width="2" opacity="0"/>
-        <circle id="ld-fat" cx="0" cy="0" r="4.5" fill="var(--ink)" stroke="#fff" stroke-width="2" opacity="0"/>
-      </svg>`;
-    attachScrub($('#load-svg'), ld.map(a => x(a[0])), i => {
-      const a = ld[i], cx = x(a[0]);
-      $('#ld-cur').setAttribute('x1', cx); $('#ld-cur').setAttribute('x2', cx); $('#ld-cur').setAttribute('opacity', '1');
-      $('#ld-fit').setAttribute('cx', cx); $('#ld-fit').setAttribute('cy', y(a[2])); $('#ld-fit').setAttribute('opacity', '1');
-      $('#ld-fat').setAttribute('cx', cx); $('#ld-fat').setAttribute('cy', y(a[1])); $('#ld-fat').setAttribute('opacity', '1');
-      const note = a[4] === 'Bridged' ? ' (estimated from activities)' : '';
-      $('#load-readout').innerHTML = `<strong>${fmtMD(a[0])}</strong> · Six weeks <strong>${a[2]}</strong> · One week <strong>${a[1]}</strong> · Ratio ${a[3].toFixed(2)}×${note}`;
-    });
+  const ld=(D.load||[]).filter(a=>Number.isFinite(a[1])&&Number.isFinite(a[2]));
+  if(ld.length>=2){
+    const labels=ld.map(a=>a[0]), xs=byDate(labels);
+    const vals=ld.flatMap(a=>[a[1],a[2]]);
+    const low=Math.max(0,Math.floor((Math.min(...vals)-10)/20)*20);
+    const high=Math.ceil((Math.max(...vals)+10)/20)*20;
+    const y=v=>T+depth*(high-v)/(high-low);
+    const week=ld.map((a,i)=>[xs[i],y(a[1])]), base=ld.map((a,i)=>[xs[i],y(a[2])]);
+    const short=trace(week),long=trace(base);
+    const area=short+'L'+trace(base.slice().reverse()).slice(1)+'Z';
+    $('#load-verdict').textContent=loadLabel;
+    series('load','Seven-day and six-week training loads',xs,`
+      <defs>${gradient('load-fill','#65dbd4',.42,.1)}</defs>
+      ${[low,(low+high)/2,high].map(v=>horizontal(y(v),v)).join('')}
+      ${dates(xs,labels)}
+      <path d="${area}" fill="url(#load-fill)" fill-rule="evenodd"/>
+      ${path(long,'#79baff',2.4)}
+      ${path(short,'#75e2c9',1.85)}`,i=>{
+        const a=ld[i],ratio=Number.isFinite(a[3])?a[3].toFixed(2)+'×':'—';
+        return {marks:pin(...base[i],'#79baff')+pin(...week[i],'#75e2c9'),
+          caption:`<strong>${fmtMD(a[0])}</strong> · Ratio ${ratio}${a[4]==='Bridged'?' · Estimated':''}<br>7 days <strong>${a[1]}</strong> · 6 weeks <strong>${a[2]}</strong>`};
+      });
   }
 
-  // 3) Holding Race Pace 166 bpm or less
-  if (mpEfforts.length) {
-    const W = chartWidth, H = W < 470 ? 148 : 190, L = 44, R = 28, T = 16, B = 28;
-    const hrs = mpEfforts.map(e => e.hr);
-    const hMin = Math.min(148, Math.floor((Math.min(...hrs) - 4)/5)*5);
-    const hMax = Math.max(176, Math.ceil((Math.max(...hrs) + 4)/5)*5);
-    const x = i => L + 8 + (mpEfforts.length === 1 ? (W-L-R-16)/2 : (i / (mpEfforts.length - 1)) * (W - L - R - 16));
-    const y = h => T + ((hMax - h) / Math.max(1, hMax - hMin)) * (H - T - B);
-    const best = mpEfforts.slice().sort((a,b) => a.hr - b.hr)[0];
-    $('#mp-verdict').textContent = `${under166.length} of ${mpEfforts.length} within limit`;
-    $('#mp-verdict').className = 'pill ' + (under166.length ? 'pill-done' : 'pill-warn');
-
-    $('#mp-wrap').innerHTML = `
-      <svg class="chart-svg" id="mp-svg" viewBox="0 0 ${W} ${H}">
-        ${[hMin, 166, hMax].map(h => `<line x1="${L}" y1="${y(h)}" x2="${W-R}" y2="${y(h)}" stroke="${h===166?'#bec3c6':'rgba(255,255,255,.07)'}" stroke-width="${h===166?1.5:1}" stroke-dasharray="${h===166?'4 4':''}"/><text x="${L-8}" y="${y(h)+4}" text-anchor="end" font-size="11" fill="${h===166?'#bec3c6':'#a9abae'}">${h}</text>`).join('')}
-        ${mpEfforts.map((e,i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(e.hr).toFixed(1)}" r="${Math.min(9.5, 4 + e.mi * 0.42).toFixed(1)}" fill="${e.hr<=166?'var(--heart)':'#301f2c'}" stroke="var(--heart)" stroke-width="1.5" opacity="0.94"/>`).join('')}
-        ${mpEfforts.map((e,i) => (i===0||i===mpEfforts.length-1||i===Math.floor(mpEfforts.length/2)) ? `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${fmtMD(e.date)}</text>` : '').join('')}
-        <circle id="mp-sel" cx="0" cy="0" r="10" fill="none" stroke="#fff" stroke-width="2" opacity="0"/>
-      </svg>`;
-    attachScrub($('#mp-svg'), mpEfforts.map((_,i) => x(i)), i => {
-      const e = mpEfforts[i];
-      $('#mp-sel').setAttribute('cx', x(i)); $('#mp-sel').setAttribute('cy', y(e.hr)); $('#mp-sel').setAttribute('opacity', '1');
-      $('#mp-readout').innerHTML = `<strong>${fmtMD(e.date)}</strong> · ${e.mi.toFixed(1)} mi at <strong>${fmtPace(e.pace)}/mi</strong> · <strong>${e.hr} bpm</strong> ${e.hr<=166?'(within limit)':'(over 166)'}`;
-    });
-    if (best && !selectedPoints.has('mp-svg')) $('#mp-readout').innerHTML = `Lowest heart rate · <strong>${fmtMD(best.date)}</strong> · ${best.mi.toFixed(1)} mi @ <strong>${fmtPace(best.pace)}/mi</strong> · <strong>${best.hr} bpm</strong>`;
+  if(mpEfforts.length){
+    const hrs=mpEfforts.map(e=>e.hr);
+    const low=Math.min(148,Math.floor((Math.min(...hrs)-4)/5)*5);
+    const high=Math.max(176,Math.ceil((Math.max(...hrs)+4)/5)*5);
+    const y=h=>T+depth*(high-h)/(high-low);
+    const xs=mpEfforts.map((e,i)=>mpEfforts.length===1?(L+R)/2:L+8+i*(R-L-16)/(mpEfforts.length-1));
+    const size=e=>Math.min(9.5,3+1.55*Math.sqrt(e.mi));
+    const best=mpEfforts.reduce((a,b)=>b.hr<a.hr?b:a);
+    $('#mp-verdict').textContent=`${under166.length} of ${mpEfforts.length} within limit`;
+    series('mp','Fast stretches and the 166 bpm limit',xs,`
+      <defs>${gradient('mp-band','#65e3bb',.16,.015)}${gradient('mp-good','#81efd1',1,.6)}${gradient('mp-high','#ff94b1',.6,.2)}</defs>
+      <rect x="${L}" y="${y(166)}" width="${R-L}" height="${B-y(166)}" fill="url(#mp-band)"/>
+      ${horizontal(B,low)}${horizontal(T,high)}
+      ${text(L-7,y(166)+4,166,'end','#80e7c6')}
+      <path d="M${L},${y(166)}H${R}" stroke="#80e7c6" stroke-dasharray="4 3"/>
+      ${mpEfforts.map((e,i)=>dot(xs[i],y(e.hr),size(e),e.hr<=166?'url(#mp-good)':'url(#mp-high)',e.hr<=166?'#8ff7d7':'#ff9eb9',1.4)).join('')}
+      ${dates(xs,mpEfforts.map(e=>e.date))}`,i=>{
+        const e=mpEfforts[i];
+        return {marks:dot(xs[i],y(e.hr),size(e)+2.5,'none','#fff',1.4),
+          caption:`<strong>${fmtMD(e.date)}</strong> · ${e.mi.toFixed(1)} mi at ${fmtPace(e.pace)}/mi<br><strong>${e.hr} bpm</strong> · ${e.hr<=166?'Within limit':'Over 166 bpm'}`};
+      });
+    if(!selectedPoints.has('mp-svg')) $('#mp-readout').innerHTML=`Lowest pulse · <strong>${best.hr} bpm</strong><br>${fmtMD(best.date)} · ${best.mi.toFixed(1)} mi at ${fmtPace(best.pace)}/mi`;
   }
 
-  // Sleep and recovery
-  if (sl.length >= 2) {
-    const W = chartWidth, H = W < 470 ? 148 : 190, L = 36, R = 36, T = 14, B = 28;
-    const x = i => L + (i / (sl.length - 1)) * (W - L - R);
-    const floorScore = Math.min(40, 10*Math.floor(Math.min(...sl.map(n=>n.score))/10));
-    const yS = v => T + ((100 - v) / (100 - floorScore)) * (H - T - B);
-    const hrs = sl.map(s => s.hrAvg).filter(Boolean);
-    const hMin = hrs.length ? Math.floor((Math.min(...hrs) - 3)/2)*2 : 42, hMax = hrs.length ? Math.ceil((Math.max(...hrs) + 3)/2)*2 : 60;
-    const yH = v => T + ((hMax - v) / Math.max(1, hMax - hMin)) * (H - T - B);
-    const sPath = sl.map((s,i) => `${i?'L':'M'}${x(i).toFixed(1)},${yS(s.score).toFixed(1)}`).join(' ');
-    const sArea = `${sPath} L${x(sl.length-1).toFixed(1)},${H-B} L${x(0).toFixed(1)},${H-B} Z`;
-    const hPts = sl.map((s,i) => s.hrAvg ? [i, x(i), yH(s.hrAvg)] : null).filter(Boolean);
-    const hPath = hPts.map((p,idx) => `${idx && p[0]===hPts[idx-1][0]+1?'L':'M'}${p[1].toFixed(1)},${p[2].toFixed(1)}`).join(' ');
-    const xTicks = [0, Math.floor(sl.length/2), sl.length - 1];
-
-    $('#rec-wrap').innerHTML = `
-      <svg class="chart-svg" id="rec-svg" viewBox="0 0 ${W} ${H}">
-        <defs><linearGradient id="g-sl" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--sleep)" stop-opacity=".22"/><stop offset="100%" stop-color="var(--sleep)" stop-opacity="0"/></linearGradient></defs>
-        ${[floorScore,(100+floorScore)/2,100].map(v => `<line x1="${L}" y1="${yS(v)}" x2="${W-R}" y2="${yS(v)}" stroke="rgba(255,255,255,.07)" stroke-width="1"/><text x="${L-8}" y="${yS(v)+4}" text-anchor="end" font-size="11" fill="var(--sleep)">${v}</text>`).join('')}
-        ${hrs.length?[hMin,(hMin+hMax)/2,hMax].map(v=>`<text x="${W-R+8}" y="${yH(v)+4}" font-size="11" fill="var(--heart)">${v}</text>`).join(''):''}
-        ${xTicks.map(i => `<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="#a9abae">${fmtMD(sl[i].date)}</text>`).join('')}
-        <path d="${sArea}" fill="url(#g-sl)"/>
-        <path d="${sPath}" fill="none" stroke="var(--sleep)" stroke-width="2.2" stroke-linecap="round"/>
-        ${hPath ? `<path d="${hPath}" fill="none" stroke="var(--heart)" stroke-width="2" stroke-linecap="round"/>` : ''}
-        <line id="rec-cur" x1="0" y1="${T}" x2="0" y2="${H-B}" stroke="rgba(255,255,255,.4)" stroke-dasharray="3 3" opacity="0"/>
-        <circle id="rec-dot" cx="0" cy="0" r="5" fill="var(--sleep)" stroke="#fff" stroke-width="2" opacity="0"/>
-      </svg>`;
-    attachScrub($('#rec-svg'), sl.map((_,i) => x(i)), i => {
-      const s = sl[i], cx = x(i);
-      $('#rec-cur').setAttribute('x1', cx); $('#rec-cur').setAttribute('x2', cx); $('#rec-cur').setAttribute('opacity', '1');
-      $('#rec-dot').setAttribute('cx', cx); $('#rec-dot').setAttribute('cy', yS(s.score)); $('#rec-dot').setAttribute('opacity', '1');
-      $('#rec-readout').innerHTML = `<strong>${fmtMD(s.date)}</strong> · Sleep <strong>${s.score}</strong> (${fmtHM(s.mins)}) · Overnight heart rate <strong>${s.hrAvg || '—'} bpm</strong>`;
+  if(sl.length>=2){
+    const step=(R-L)/sl.length, width=Math.min(16,step*.74);
+    const xs=sl.map((_,i)=>L+step*(i+.5));
+    const hrs=sl.map(s=>s.hrAvg).filter(v=>v>0);
+    const low=Math.floor((Math.min(...hrs)-3)/2)*2,high=Math.ceil((Math.max(...hrs)+3)/2)*2;
+    const score=v=>B-depth*v/100;
+    const pulse=v=>T+depth*(high-v)/(high-low);
+    const segments=[];
+    sl.forEach((s,i)=>{
+      if(!(s.hrAvg>0)) return;
+      if(!i||!(sl[i-1].hrAvg>0)||daysBetween(sl[i-1].date,s.date)!==1) segments.push([]);
+      segments[segments.length-1].push([xs[i],pulse(s.hrAvg)]);
     });
+    const line=segments.map(trace).join('');
+    series('rec','Sleep scores and sleeping pulse',xs,`
+      <defs>${gradient('score-bars','#b9aaff',.92,.25)}</defs>
+      ${[0,50,100].map(v=>horizontal(score(v),v,'#c2b4ff')).join('')}
+      ${hrs.length?[low,(low+high)/2,high].map(v=>text(R+7,pulse(v)+4,v,'start','#ffabc2')).join(''):''}
+      ${dates(xs,sl.map(s=>s.date))}
+      ${sl.map((s,i)=>`<rect x="${xs[i]-width/2}" y="${score(s.score)}" width="${width}" height="${B-score(s.score)}" rx="${Math.min(width/2,2.8)}" fill="url(#score-bars)"/>`).join('')}
+      ${line?path(line,'#24163395',4)+path(line,'#ffabc2',2):''}
+      ${segments.flatMap(group=>group.map(([x,y])=>dot(x,y,2.35,'#ffc0d3','#482839',.8))).join('')}`,i=>{
+        const s=sl[i];
+        return {marks:pin(xs[i],score(s.score),'#b8aff9')+(s.hrAvg>0?pin(xs[i],pulse(s.hrAvg),'#ffabc2'):''),
+          caption:`<strong>${fmtMD(s.date)}</strong> · Score <strong>${s.score}</strong> · ${fmtHM(s.mins)}<br>Sleeping pulse <strong>${s.hrAvg>0?s.hrAvg+' bpm':'—'}</strong>`};
+      });
   }
 }
 
@@ -888,14 +904,18 @@ function updateGoal(secs, save = true) {
   // A shared pace scale centred on the selected goal. Each mark represents
   // one course split. The short final segment uses the same per-mile units.
   const plot=$('#pace-profile');
-  if(!plot.childElementCount) plot.innerHTML=DIST_STEPS.map(()=>'<i></i>').join('');
+  if(!plot.childElementCount) {
+    plot.innerHTML=DIST_STEPS.map((_,i)=>`<button type="button" tabindex="${i?-1:0}"><i></i></button>`).join('');
+    dashboardUI.series(plot,selectPace);
+  }
   // Use unrounded pace so rounding at a split doesn't change the shape.
   MILE_WEIGHTS.forEach((weight,i)=>{
     const pace=secs*weight/WEIGHT_SUM;
     const bar=plot.children[i];
-    bar.style.height=Math.min(100,Math.max(0,50+(avg-pace)*5))+'%';
+    bar.firstElementChild.style.height=Math.min(100,Math.max(0,50+(avg-pace)*5))+'%';
     bar.classList.toggle('quick',pace<avg);
-    bar.title=(i===26?'Finish':'Mile '+(i+1))+' · '+fmtPace(pace)+'/mi';
+    bar.dataset.pace=fmtPace(pace)+'/mi';
+    bar.setAttribute('aria-label',(i===26?'Finish':'Mile '+(i+1))+' · '+bar.dataset.pace);
   });
   const grid = $('#phase-grid');
   if (!grid.childElementCount) grid.innerHTML = phases.map(([m,n,p,nt]) => `
@@ -933,9 +953,23 @@ function updateGoal(secs, save = true) {
     });
     checkpoints.lastElementChild.querySelector('.cp-s').textContent=fmtPace(avg)+'/mi';
   }
+  if (paceIndex>=0) selectPace(paceIndex);
   const selectedMile = selectedPoints.get('elev-svg');
   if (selectedMile != null && $('#race-elapsed')) $('#race-elapsed').textContent = fmtTime(currentSplits.cum[selectedMile]);
   $('#goal-slider').setAttribute('aria-valuetext',fmtTime(secs));
+}
+
+let paceIndex=-1;
+function selectPace(i) {
+  const bars=$('#pace-profile').children;
+  if(paceIndex>=0) bars[paceIndex].classList.remove('picked');
+  bars[Math.max(0,paceIndex)].tabIndex=-1;
+  bars[i].tabIndex=0;
+  bars[i].classList.add('picked');
+  paceIndex=i;
+  $('#pace-selected').textContent=(i===26?'Finish':'Mi '+(i+1))+' · '+bars[i].dataset.pace+' · '+fmtTime(currentSplits.cum[i+1]);
+  const active=i<8?0:i<17?1:i<22?2:3;
+  Array.from($('#phase-grid').children).forEach((card,j)=>card.classList.toggle('phase-active',j===active));
 }
 
 function renderVentura() {
