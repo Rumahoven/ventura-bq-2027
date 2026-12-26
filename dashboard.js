@@ -80,6 +80,7 @@ function applyBackup(data, extra) {
   b.avgLrMp=covered.length?one(b.lrMpTotal/covered.length):0;
 }
 applyBackup(D,window.corosBackup);
+const loadedData = JSON.stringify(D);
 
 // The HTML contains the current COROS data. All four tabs share it locally.
 const RACE_DATE = '2027-02-21';
@@ -243,7 +244,58 @@ const localIso = (() => {
 // Use the user's real local calendar day (fallback to D.asof if clock is far off)
 const TODAY_ISO = localIso >= D.asof ? localIso : D.asof;
 
-$('#sync-txt').textContent = `COROS · ${fmtMD(D.asof)}`;
+// A Home Screen app can be resumed for days without a new navigation.
+// Revalidate the two published files on return. Leave the live page alone
+// if nothing changed or the phone is offline.
+(() => {
+  const button = $('.sync-pill'), label = $('#sync-txt');
+  const stamp = `COROS · ${fmtMD(D.asof)}`;
+  const snapshot = $('#coros-snapshot').textContent.trim();
+  let checked = Date.now(), busy = false, timer;
+  label.textContent = stamp;
+  async function check(manual) {
+    if (busy || (!manual && (document.hidden || Date.now()-checked < 60000))) return;
+    busy = true;
+    checked = Date.now();
+    clearTimeout(timer);
+    label.textContent = manual ? 'Checking…' : stamp;
+    const controller = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(), 10000);
+    async function read(url) {
+      const res = await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});
+      if (!res.ok) throw Error('Unavailable');
+      return res.text();
+    }
+    try {
+      const [page,script] = await Promise.all([read(location.href),read('coros-backup.js')]);
+      const line = page.match(/^const D = (.+);$/m);
+      const extra = JSON.parse(script.match(/^window\.corosBackup = (.+);$/m)[1]);
+      if (line[0]!==snapshot || JSON.stringify(extra)!==JSON.stringify(window.corosBackup)) {
+        const next = JSON.parse(line[1]);
+        applyBackup(next,extra);
+        if (next.asof < D.asof) throw Error('Older snapshot');
+        if (JSON.stringify(next)!==loadedData && !document.hidden) {
+          saveScroll();
+          location.reload();
+          return;
+        }
+      }
+      if (manual) label.textContent = 'No updates';
+    } catch {
+      if (manual) label.textContent = 'Check failed';
+    } finally {
+      busy = false;
+      clearTimeout(timeout);
+      if (manual) timer = setTimeout(()=>label.textContent=stamp,2200);
+    }
+  }
+  button.addEventListener('click',()=>check(true));
+  document.addEventListener('visibilitychange',()=>check(false));
+  window.addEventListener('pageshow',e=>{if (e.persisted) check(false);});
+  window.addEventListener('online',()=>check(false));
+})();
+
+
 const dLeft = daysBetween(TODAY_ISO, RACE_DATE);
 $('#top-cd').textContent = `${dLeft}d · Feb 21`;
 

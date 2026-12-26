@@ -70,7 +70,7 @@ html.waiting-art .tab-layer::before{opacity:0}
 <script defer src="pulse-analysis.js?v=3"></script>
 <script defer src="pulse-view.js?v=11"></script>
 <script defer src="coros-backup.js"></script>
-<script defer src="dashboard.js?v=11"></script>
+<script defer src="dashboard.js?v=12"></script>
 </head>
 <body>
 <!--__SPRITE__-->
@@ -103,7 +103,7 @@ html.waiting-art .tab-layer::before{opacity:0}
     </nav>
 
     <div class="sync-wrap">
-      <span class="sync-pill"><span class="sync-dot"></span><span id="sync-txt">Synced</span></span>
+      <button type="button" class="sync-pill" style="min-height:40px" title="Check for published dashboard updates"><span class="sync-dot"></span><span id="sync-txt" aria-live="polite">COROS</span></button>
     </div>
   </div>
 </header>
@@ -368,7 +368,7 @@ html.waiting-art .tab-layer::before{opacity:0}
 </nav>
 
 <!-- COROS updates replace this snapshot. The browser can reuse the scripts and styles. -->
-<script>
+<script id="coros-snapshot">
 const D = /*__DATA__*/null;
 </script>
 </body>

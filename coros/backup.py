@@ -21,7 +21,7 @@ def minutes(value):
 
 
 def merge(base, prior, records, health):
-    known = {r['id'] for r in base['runs']}
+    known = {r['id'] for r in base['runs'] if not r.get('summaryOnly')}
     detailed = {r['id'] for r in base['runs'] if r.get('splits')}
     runs = {r['id']: r for r in prior['runs'] if r['id'] not in known
             or (r.get('splits') and r['id'] not in detailed)}
