@@ -840,7 +840,7 @@ function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl
       const y=v=>B-depth*(v-low)/(high-low);
       const w=Math.min(19,dx*.76);
       const phase=n=>n.deep>0&&n.rem>0&&n.deep+n.rem<=100;
-      const stageColors=['#8275ee','#68b7ff','#80e2d8'];
+      const stageColors=['#e0b0ff','#69afff','#54dec2'];
       const defs=[gradient('night-fill',color,.35,0),gradient('night-score',color,1,.42)];
       const points=[];
       const marks=nights.map((n,i)=>{
@@ -856,11 +856,18 @@ function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl
         if(key==='mins'){
           fill='#8492aa';
           if(phase(n)){
-            const a=n.deep,b=a+n.rem;
-            defs.push(`<linearGradient id="night-${i}" x1="0" x2="0" y1="1" y2="0">
-              <stop stop-color="#5545bb"/><stop offset="${a-1}%" stop-color="${stageColors[0]}"/>
-              <stop offset="${a+1}%" stop-color="${stageColors[1]}"/><stop offset="${b-1}%" stop-color="#519afa"/>
-              <stop offset="${b+1}%" stop-color="#47bdbb"/><stop offset="1" stop-color="${stageColors[2]}"/></linearGradient>`);
+            // Same blend as Pulse, converted from chart units to bar percentages.
+            // Keep the measured boundary at the midpoint of each transition.
+            const stages=[n.deep,n.rem,100-n.deep-n.rem].filter(v=>v>0);
+            const stops=[`<stop offset="0" stop-color="${stageColors[0]}"/>`];
+            let edge=0;
+            for(let j=1;j<stages.length;j++){
+              edge+=stages[j-1];
+              const half=Math.min(4.8*high/v,stages[j-1]*.36,stages[j]*.36);
+              stops.push(`<stop offset="${edge-half}%" stop-color="${stageColors[j-1]}"/>`,
+                         `<stop offset="${edge+half}%" stop-color="${stageColors[j]}"/>`);
+            }
+            defs.push(`<linearGradient id="night-${i}" x1="0" x2="0" y1="1" y2="0">${stops.join('')}<stop offset="1" stop-color="${stageColors[stages.length-1]}"/></linearGradient>`);
             fill='url(#night-'+i+')';
           }
         }
