@@ -16,8 +16,12 @@ def call(tool, args):
     if r.returncode != 0 or not r.stdout.strip():
         print(f"[warn] {tool} failed (rc={r.returncode}): {(r.stderr or 'empty stdout').strip()[:200]}", file=sys.stderr)
         return ''
-    d = json.loads(r.stdout)
-    t = d['content'][0]['text']
+    try:
+        d = json.loads(r.stdout)
+        if d.get('isError'): return ''
+        t = d['content'][0]['text']
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+        return ''
     try: t = json.loads(t)
     except Exception: pass
     return t
@@ -38,6 +42,88 @@ def parse_records(t):
             km=float(g(r'Distance: ([\d.]+) km') or 0), hr=int(g(r'Avg HR: (\d+)') or 0), st=int(g(r'SportType: (\d+)') or 0),
             start=int(g(r'startTimestamp=(\d+)') or 0), labelId=g(r'LabelId: (\d+)')))
     return out
+
+# The installed CLI's live catalog can differ from the connector's cached list.
+# Only call known, read-only queries. A successful response must also have
+# recognizable measurements before replacing a good local cache.
+OPTIONAL = {
+    'load.txt': (('queryTrainingLoadAssessment','queryTrainingLoad','queryTrainingLoadHistory'),
+                 r'Short-Term Load: \d+\s+Long-Term Load: \d+\s+Load Ratio: [\d.]+'),
+    'rhr.txt': (('queryRestingHeartRate','queryRestingHR','queryRestingHeartRateHistory'),
+                r'\d{4}-\d\d-\d\d: \d+ bpm'),
+    'fitness.txt': (('queryFitnessAssessmentOverview','queryFitnessAssessment','queryRunningFitness'),
+                    r'(?:VO2max|Running Level|Threshold Pace|Marathon Prediction): \d'),
+    'recovery.txt': (('queryRecoveryStatus','queryRecovery','queryRecoveryAssessment'),
+                     r'Recovery: \d+%'),
+}
+
+
+def catalog():
+    try:
+        proc = subprocess.run(['coros-mcp','list-tools','--refresh'], capture_output=True,
+                              text=True, timeout=25, check=True)
+        tools = json.loads(proc.stdout)
+        if isinstance(tools, dict):
+            tools = tools.get('tools', [])
+        names = {t['name']:t.get('inputSchema') or {} for t in tools}
+        if names:
+            return names
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        pass
+    print('[warn] Could not refresh COROS catalog; trying standard queries', file=sys.stderr)
+    return None
+
+
+def optional_metrics(tools):
+    for fn, (names, pattern) in OPTIONAL.items():
+        for name in (names if tools is not None else names[:1]):
+            if tools is not None and name not in tools:
+                continue
+            args = {'days':120} if fn in ('load.txt','rhr.txt') else {}
+            if tools is not None:
+                schema = tools[name]
+                props = schema.get('properties', {})
+                if 'properties' in schema and 'days' not in props:
+                    args.pop('days', None)
+                if 'days' in args:
+                    args['days'] = min(args['days'], props.get('days',{}).get('maximum',120))
+                if {'startDate','endDate'} <= props.keys() and 'days' not in args:
+                    args.update(startDate=(TODAY-dt.timedelta(days=119)).strftime('%Y%m%d'),
+                                endDate=TODAY.strftime('%Y%m%d'))
+                if set(schema.get('required',[]))-args.keys():
+                    continue
+            value = call(name,args)
+            if isinstance(value,str) and re.search(pattern,value):
+                with open(p(fn),'w') as f:
+                    f.write(value)
+                break
+        else:
+            print('[info] No compatible reading for',names[0],file=sys.stderr)
+
+
+def resting_history():
+    # The dated test is distinct from the undated current value in the header
+    # and the daily low or sleeping heart rate.
+    path = p('rhr_history.json')
+    readings = {}
+    if os.path.isfile(path):
+        with open(path) as f:
+            readings.update(json.load(f))
+    parts = re.split(r'--- (\d{8}) ---', txt('health.txt'))
+    for stamp, body in zip(parts[1::2],parts[2::2]):
+        test = re.search(r'(?m)^Test RHR:\s*(\d+) bpm',body)
+        if test and 0 < int(test[1]) < 250:
+            date = dt.datetime.strptime(stamp,'%Y%m%d').date().isoformat()
+            readings[date] = int(test[1])
+    for date,value in re.findall(r'(\d{4}-\d\d-\d\d): (\d+) bpm',txt('rhr.txt')):
+        if 0 < int(value) < 250:
+            readings[date] = int(value)
+    rows = [[date,readings[date]] for date in sorted(readings) if date <= TODAY.isoformat()]
+    with open(path+'.new','w') as f:
+        json.dump(rows,f)
+    os.replace(path+'.new',path)
+    return rows
+
 
 def fetch(start=None):
     recs = {r['labelId']: r for r in json.load(open(p('all_records.json')))} if os.path.exists(p('all_records.json')) else {}
@@ -68,19 +154,19 @@ def fetch(start=None):
                     lap_file.write(out)
             else:
                 print('[warn] No usable laps for', r['date'], '— will retry on next sync')
+    tools = catalog()
+    optional_metrics(tools)
     for tool, args, fn in [
-        ('queryTrainingLoadAssessment', {'days': 120}, 'load.txt'),
-        ('queryRestingHeartRate', {'days': 120}, 'rhr.txt'),
         ('querySleepHrv', {'startDate': '20260715', 'endDate': TODAY.strftime('%Y%m%d')}, 'hrv.txt'),
         ('querySleepOverview', {'days': 30}, 'sleep.txt'),
         ('queryDailyHealthData', {'days': 30}, 'health.txt'),
-        ('queryFitnessAssessmentOverview', {}, 'fitness.txt'),
-        ('queryRecoveryStatus', {}, 'recovery.txt'),
     ]:
         t = call(tool, args)
         out = t if isinstance(t, str) else json.dumps(t)
-        if out.strip():
-            open(p(fn), 'w').write(out)
+        expected = {'health.txt':'--- ', 'hrv.txt':'HRV Avg:', 'sleep.txt':'Main Sleep (asleep):'}
+        if expected[fn] in out:
+            with open(p(fn), 'w') as cache:
+                cache.write(out)
         else:
             print(f"[warn] keeping previous {fn} (empty response from {tool})", file=sys.stderr)
 
@@ -96,7 +182,8 @@ def valid_laps(path, raw=None):
 def txt(fn):
     fp = p(fn)
     if not os.path.exists(fp): return ''
-    t = open(fp).read()
+    with open(fp) as f:
+        t = f.read()
     try: return json.loads(t)
     except Exception: return t
 
@@ -244,11 +331,14 @@ def build():
                          pace=pace, gap=gp, hr=r['hr'], gain=gain, loss=loss, splits=splits))
     load = merge_load(raw_recs)
     sleep = merge_sleep()
-    rhr = [[m[1], int(m[2])] for m in re.finditer(r'(\d{4}-\d\d-\d\d): (\d+) bpm', txt('rhr.txt'))]
+    rhr = resting_history()
     hrv = [[m[1], int(m[2]), m[3].strip(), int(m[4]), int(m[5]), int(m[6])] for m in re.finditer(
         r'(\d{4}-\d\d-\d\d):\n\s+HRV Avg: (\d+) ms — ([^\n]+)\n\s+Normal Range: (\d+) - (\d+) ms\n\s+Baseline: (\d+)', txt('hrv.txt'))]
-    fit = txt('fitness.txt')
-    rec = txt('recovery.txt')
+    # Do not advertise an old recovery percentage as today's reading.
+    def current(fn):
+        return txt(fn) if os.path.isfile(p(fn)) and dt.date.fromtimestamp(os.path.getmtime(p(fn))) == TODAY else ''
+    fit = current('fitness.txt')
+    rec = current('recovery.txt')
     g = lambda pat, t: (re.search(pat, t) or [None, None])[1]
     fitness = dict(
         vo2=g(r'VO2max: (\d+)', fit), level=g(r'Running Level: (\d+)', fit), thr=g(r'Threshold Pace: ([\d:]+)', fit),

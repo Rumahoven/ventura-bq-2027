@@ -58,7 +58,7 @@ html.waiting-art .tab-layer::before{opacity:0}
   root.classList.add('starting', 'waiting-art');
 })();
 </script>
-<link rel="stylesheet" href="pulse.css?v=25">
+<link rel="stylesheet" href="pulse.css?v=26">
 <link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
 <script defer src="dashboard-motion.js?v=9"></script>
@@ -70,7 +70,7 @@ html.waiting-art .tab-layer::before{opacity:0}
 <script defer src="pulse-analysis.js?v=3"></script>
 <script defer src="pulse-view.js?v=11"></script>
 <script defer src="coros-backup.js"></script>
-<script defer src="dashboard.js?v=12"></script>
+<script defer src="dashboard.js?v=13"></script>
 </head>
 <body>
 <!--__SPRITE__-->
@@ -181,7 +181,7 @@ html.waiting-art .tab-layer::before{opacity:0}
         <div class="chart-top">
           <div>
             <h2 class="chart-h">Training load</h2>
-            <p class="chart-plain">Last 7 days vs. 6 weeks · Includes estimates</p>
+            <p class="chart-plain">7 days vs. 6 weeks · Includes estimates</p>
           </div>
           <span class="pill" id="load-verdict">—</span>
         </div>
@@ -227,7 +227,7 @@ html.waiting-art .tab-layer::before{opacity:0}
           <div id="rec-readout"></div>
         </div>
         <button type="button" class="prog-info" aria-expanded="false">How to read this chart <svg class="ic wk-caret" aria-hidden="true"><use href="#i-caret"/></svg></button>
-        <p class="prog-detail" hidden>Tap a metric to change the chart. Tap a night or use the arrows to compare readings. The dashed line averages available readings across up to 30 nights with sleep scores. Other sleep is the time outside deep and REM sleep. Gray bars have no stage breakdown. HRV measures how much the time between heartbeats varies, in milliseconds. A dash means no reading.</p>
+        <p class="prog-detail" hidden>Tap a metric to change the chart. Tap a night or use the arrows to compare readings. The dashed line averages available readings across up to 30 nights. Sleep HR is your average heart rate while asleep. Rest HR is the separate resting heart rate recorded by COROS for that day. Other sleep is the time outside deep and REM sleep. Gray bars have no stage breakdown. HRV measures how much the time between heartbeats varies, in milliseconds. A dash means no reading.</p>
       </article>
     </div>
 

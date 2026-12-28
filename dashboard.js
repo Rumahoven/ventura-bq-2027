@@ -711,6 +711,12 @@ function renderProgress() {
     a[0] <= D.asof && a[4] !== 'Bridged' && Number.isFinite(a[3]));
   const loadLabel = lastLoad ? `${fmtMD(lastLoad[0])} · ${lastLoad[3].toFixed(2)}×` : 'No recorded ratio';
 
+  const currentLoad = lastLoad && daysBetween(lastLoad[0],D.asof) <= 1;
+  const milesSince = days => D.runs.reduce((sum,r)=>{
+    const age = daysBetween(r.date,D.asof);
+    return sum + (age >= 0 && age < days ? r.mi : 0);
+  },0);
+  const recentMiles=milesSince(7), typicalMiles=milesSince(42)/6;
   const mpEfforts = [];
   (D.runs || []).forEach(r => {
     if (!r.splits || r.splits.length < 3) return;
@@ -759,9 +765,12 @@ function renderProgress() {
         : lastLong ? line(fmtMD(lastLong.date))+line([lastLong.pace && `${fmtPace(lastLong.pace)}/mi`, lastLong.hr && `${lastLong.hr}&nbsp;bpm`].filter(Boolean).join(' · ')) : 'No runs of 12 mi or more'}</div>
     </div>
     <div class="read-tile">
-      <div class="read-k">Training load</div>
+      ${currentLoad ? `<div class="read-k">Training load</div>
       <div class="read-v num">${lastLoad ? `${lastLoad[1]} <small>/ ${lastLoad[2]}</small>` : '—'}</div>
-      <div class="read-s">${line('7 days / 6 weeks')+line(esc(loadLabel))+line(esc(lastLoad?.[4] || ''))}</div>
+      <div class="read-s">${line('7 days / 6 weeks')+line(esc(loadLabel))+line(esc(lastLoad?.[4] || ''))}</div>` :
+      `<div class="read-k">Last 7 days</div>
+       <div class="read-v num">${recentMiles.toFixed(1)} <small>mi</small></div>
+       <div class="read-s">${line('6-week average')+line(typicalMiles.toFixed(1)+' mi per week')}</div>`}
     </div>
     <div class="read-tile rehearsal">
       <div><div class="read-k">Jan 23 practice</div>
@@ -819,11 +828,11 @@ function renderProgress() {
     labelTables($('#tab-progress'));
   }
 
-  const series = {easyRuns, mpEfforts, under166, loadLabel, sl, sleepView};
+  const series = {easyRuns, mpEfforts, under166, loadLabel, currentLoad, sl, sleepView};
   sizeChart('#ef-wrap',620,width => drawProgressCharts(width,series));
 }
 
-function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl,sleepView}) {
+function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,currentLoad,sl,sleepView}) {
   const W = chartWidth, H = W < 470 ? 154 : 192;
   const L=37, R=W-25, T=12, B=H-24, depth=B-T;
   const axis='#bdbfc9';
@@ -909,6 +918,7 @@ function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl
     const short=trace(week),long=trace(base);
     const area=short+'L'+trace(base.slice().reverse()).slice(1)+'Z';
     $('#load-verdict').textContent=loadLabel;
+    if (!currentLoad) $('#load-verdict').parentElement.querySelector('h2').textContent='Training load history';
     series('load','Seven-day and six-week training loads',xs,`
       <defs>${gradient('load-fill','#65dbd4',.42,.1)}</defs>
       ${[low,(low+high)/2,high].map(v=>horizontal(y(v),v)).join('')}
@@ -948,13 +958,15 @@ function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl
 
   if (sl.length) {
     const hrv=new Map((D.hrv||[]).filter(a=>a[0]<=D.asof && a[1]>0).map(a=>[a[0],a[1]]));
-    const nights=sl.map(s=>({...s,hrv:hrv.get(s.date)}));
+    const resting=new Map(D.rhr||[]);
+    const nights=sl.map(s=>({...s,hrv:hrv.get(s.date),rhr:resting.get(s.date)}));
     const latestHrv=Array.from(hrv.entries()).at(-1);
     const metrics=[
       ['mins','Asleep','#91bcff'],['score','Score','#c3a7ff'],
-      ['hrAvg','Heart rate','#ff9db9'],['hrv','HRV','#72e0ca']
+      ['hrAvg','Sleep HR','#ff9db9'],['hrv','HRV','#72e0ca'],
+      ...(nights.some(n=>n.rhr>0)?[['rhr','Rest HR','#7ecfff']]:[])
     ];
-    const fmt=(k,v)=>!v?'—':k==='mins'?fmtHM(v):v+({score:'/100',hrAvg:' bpm',hrv:' ms'}[k]);
+    const fmt=(k,v)=>!v?'—':k==='mins'?fmtHM(v):v+({score:'/100',hrAvg:' bpm',rhr:' bpm',hrv:' ms'}[k]);
     const metricBar=$('#sleep-row');
     const state=sleepView;
     state.index=Math.min(state.index??nights.length-1,nights.length-1);
@@ -1027,10 +1039,11 @@ function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,sl
         marker.innerHTML=`<rect x="${xs[i]-dx*.49}" y="${T}" width="${dx*.98}" height="${depth}" rx="3" fill="#ffffff15"/>`+
           (v>0?(bars?`<rect x="${xs[i]-w/2}" y="${y(v)}" width="${w}" height="${B-y(v)}" rx="${Math.min(3,w/2)}" fill="none" stroke="white" stroke-width="1.3"/>`:pin(xs[i],y(v),color)):'');
         const delta=Math.abs(v-avg);
-        const diff=key==='mins'?(delta>=60?fmtHM(delta):delta+' min'):delta+({score:' pts',hrAvg:' bpm',hrv:' ms'}[key]);
+        const diff=key==='mins'?(delta>=60?fmtHM(delta):delta+' min'):delta+({score:' pts',hrAvg:' bpm',rhr:' bpm',hrv:' ms'}[key]);
         $('#night-diff').textContent=!v?'No reading':v===avg?'At average':diff+(v>avg?' above avg':' below avg');
         $('#rec-readout').innerHTML=key==='mins'?(phase(n)?['Deep','REM','Other'].map((l,j)=>swatch(stageColors[j],l+' '+[n.deep,n.rem,100-n.deep-n.rem][j]+'%')).join(''):'Sleep stages unavailable'):
           key==='score'?'Sleep score out of 100':key==='hrAvg'?'Lowest sleeping heart rate · '+fmt('hrAvg',n.hrMin):
+          key==='rhr'?'Resting heart rate · COROS daily reading':
           latestHrv?'Latest HRV · '+fmtMD(latestHrv[0])+' · '+fmt('hrv',latestHrv[1]):'No variability readings';
       }
       pick(state.index);

@@ -2366,3 +2366,10 @@ body{isolation:isolate;background:none}
   #sleep-row b{font-size:15px}
 }
 @media(max-width:360px){.night-head #rec-verdict{font-size:10px}}
+
+#sleep-row:has([data-night=rhr]){grid-template-columns:1.22fr .9fr 1.1fr .93fr 1fr}
+@container (max-width:345px){
+  #sleep-row:has([data-night=rhr]) button{font-size:10px}
+  #sleep-row:has([data-night=rhr]) b{font-size:clamp(12px,4.65cqw,16px)}
+  #sleep-row:has([data-night=rhr]) small{font-size:.64em}
+}
