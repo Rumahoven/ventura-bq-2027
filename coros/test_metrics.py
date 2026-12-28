@@ -47,6 +47,38 @@ class MetricsTest(unittest.TestCase):
             build.optional_metrics({'queryRecoveryStatus':{}})
             self.assertEqual(build.txt('recovery.txt'),'Recovery: 71%')
 
+    def test_evolab_only(self):
+        replies = {
+            'trainingLoad': ('--- 20260102 ---\nShort-Term Load: 86\nLong-Term Load: 100\nLoad Ratio: 86%\n'
+                             '2026-01-03\nComment: Stable\nShort-Term Load: 93\nLong-Term Load: 100\nLoad Ratio: 0.93'),
+            'overview': ('VO2max: 52\nRunning Level: 87.5\nThreshold Pace: 3:55 /km\n'
+                         '5 km Prediction: 18:31\n10 km Prediction: 38:42\n'
+                         'Half Marathon Prediction: 1:23:00\nMarathon Prediction: 2:57:00'),
+            'recovery': 'Recovery: 80%\nLevel: Good\nFull Recovery Time: 12h',
+        }
+        tools = {'queryEvoLab':{}, 'queryRecoveryStatus':{}, 'queryDailyHealthData':{}}
+        with patch('build.call',side_effect=lambda name,args:replies[args['section']]) as query:
+            build.optional_metrics(tools)
+            self.assertEqual([c.args for c in query.call_args_list],[
+                ('queryEvoLab',{'section':'trainingLoad','days':120}),
+                ('queryEvoLab',{'section':'overview'}),
+                ('queryEvoLab',{'section':'recovery'})])
+        self.assertEqual(list(build.load_rows(build.txt('load.txt'))),[
+            ['2026-01-02',86,100,0.86,''],['2026-01-03',93,100,0.93,'Stable']])
+        self.assertEqual(build.assessment(build.txt('fitness.txt'),build.txt('recovery.txt')),
+                         dict(vo2='52',level='87.5',thr='3:55',k5='18:31',k10='38:42',
+                              half='1:23:00',mar='2:57:00',recovery='80',recLevel='Good'))
+
+    def test_bad_evolab_does_not_replace_valid_cache(self):
+        for fn in build.EVOLAB:
+            (self.root/fn).write_text('old')
+        with patch('build.call',side_effect=lambda name,args: 'Recovery: 101%' if args.get('section')=='recovery' else 'No data'):
+            build.optional_metrics({'queryEvoLab':{}})
+        self.assertTrue(all(build.txt(fn)=='old' for fn in build.EVOLAB))
+        self.assertEqual(build.assessment('Half Marathon Prediction: 1:22:00','Recovery: 0%')['recovery'],'0')
+        self.assertIsNone(build.assessment('Half Marathon Prediction: 1:22:00','')['mar'])
+
+
     def test_all_supported(self):
         responses = {'queryTrainingLoadAssessment':'2026-01-03\nComment: Stable\nShort-Term Load: 93\nLong-Term Load: 100\nLoad Ratio: 0.93',
                      'queryRestingHeartRate':'2026-01-03: 44 bpm',
@@ -54,7 +86,7 @@ class MetricsTest(unittest.TestCase):
                      'queryRecoveryStatus':'Recovery: 90%'}
         with patch('build.call',side_effect=lambda name,args:responses[name]):
             build.optional_metrics({name:{} for name in responses})
-        for fn, (names, _) in build.OPTIONAL.items():
+        for fn, names in build.OPTIONAL.items():
             self.assertEqual(build.txt(fn),responses[names[0]])
 
 

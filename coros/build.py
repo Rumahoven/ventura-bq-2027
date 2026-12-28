@@ -47,14 +47,10 @@ def parse_records(t):
 # Only call known, read-only queries. A successful response must also have
 # recognizable measurements before replacing a good local cache.
 OPTIONAL = {
-    'load.txt': (('queryTrainingLoadAssessment','queryTrainingLoad','queryTrainingLoadHistory'),
-                 r'Short-Term Load: \d+\s+Long-Term Load: \d+\s+Load Ratio: [\d.]+'),
-    'rhr.txt': (('queryRestingHeartRate','queryRestingHR','queryRestingHeartRateHistory'),
-                r'\d{4}-\d\d-\d\d: \d+ bpm'),
-    'fitness.txt': (('queryFitnessAssessmentOverview','queryFitnessAssessment','queryRunningFitness'),
-                    r'(?:VO2max|Running Level|Threshold Pace|Marathon Prediction): \d'),
-    'recovery.txt': (('queryRecoveryStatus','queryRecovery','queryRecoveryAssessment'),
-                     r'Recovery: \d+%'),
+    'load.txt': ('queryTrainingLoadAssessment','queryTrainingLoad','queryTrainingLoadHistory'),
+    'rhr.txt': ('queryRestingHeartRate','queryRestingHR','queryRestingHeartRateHistory'),
+    'fitness.txt': ('queryFitnessAssessmentOverview','queryFitnessAssessment','queryRunningFitness'),
+    'recovery.txt': ('queryRecoveryStatus','queryRecovery','queryRecoveryAssessment'),
 }
 
 
@@ -74,31 +70,105 @@ def catalog():
     return None
 
 
-def optional_metrics(tools):
-    for fn, (names, pattern) in OPTIONAL.items():
-        for name in (names if tools is not None else names[:1]):
-            if tools is not None and name not in tools:
+# Only trainingLoad accepts a lookback here. Dates or days on the other
+# two sections would return history in place of the current assessment.
+EVOLAB = {
+    'load.txt': {'section':'trainingLoad', 'days':120},
+    'fitness.txt': {'section':'overview'},
+    'recovery.txt': {'section':'recovery'},
+}
+
+
+def load_rows(text):
+    parts = re.split(r'(?<!\d)(\d{4}-?\d\d-?\d\d)(?!\d)', text)
+    for stamp, row in zip(parts[1::2],parts[2::2]):
+        try:
+            day = dt.datetime.strptime(stamp.replace('-',''), '%Y%m%d').date()
+        except ValueError:
+            continue
+        short = re.search(r'Short[- ]Term Load:\s*(\d+)', row, re.I)
+        long = re.search(r'Long[- ]Term Load:\s*(\d+)', row, re.I)
+        ratio = re.search(r'Load Ratio:\s*(\d+(?:\.\d+)?)\s*(%?)', row, re.I)
+        comment = re.search(r'Comment:[ \t]*([^|\r\n]+)', row, re.I)
+        if short and long and ratio and day <= TODAY:
+            value = float(ratio[1]) / (100 if ratio[2] else 1)
+            yield [day.isoformat(), int(short[1]), int(long[1]), value,
+                   comment[1].strip() if comment else '']
+
+
+def assessment(fit, rec):
+    def field(label, fmt, source=fit):
+        match = re.search(r'(?:^|[\n|])[\s*•-]*(?:'+label+r')\s*:\s*('+fmt+r')',source,re.I)
+        return match[1].strip() if match else None
+    time = r'(?:\d+:)?\d{1,2}:[0-5]\d'
+    return dict(
+        vo2=field(r'VO[2₂]\s*max',r'\d+(?:\.\d+)?'),
+        level=field('Running Level',r'\d+(?:\.\d+)?'),
+        thr=field('Threshold Pace',time),
+        k5=field(r'5\s*km?(?: Prediction)?',time),
+        k10=field(r'10\s*km?(?: Prediction)?',time),
+        half=field(r'Half[- ]Marathon(?: Prediction)?',time),
+        mar=field(r'(?:Full )?Marathon(?: Prediction)?',time),
+        recovery=field(r'Recovery(?: Percentage| Status)?',r'(?:100|\d{1,2})(?=\s*%)',rec),
+        recLevel=field(r'(?:Recovery )?Level',r'[^|\r\n]+',rec)
+    )
+
+
+def requests_for(fn, names, tools):
+    if fn in EVOLAB and (tools is None or 'queryEvoLab' in tools):
+        yield 'queryEvoLab', EVOLAB[fn]
+    for name in (names if tools is not None else names[:1]):
+        if tools is not None and name not in tools:
+            continue
+        args = {'days':120} if fn in ('load.txt','rhr.txt') else {}
+        if tools is not None:
+            schema = tools[name]
+            props = schema.get('properties', {})
+            if 'properties' in schema and 'days' not in props:
+                args.pop('days', None)
+            if 'days' in args:
+                args['days'] = min(args['days'], props.get('days',{}).get('maximum',120))
+            if {'startDate','endDate'} <= props.keys() and 'days' not in args:
+                args.update(startDate=(TODAY-dt.timedelta(days=119)).strftime('%Y%m%d'),
+                            endDate=TODAY.strftime('%Y%m%d'))
+            if set(schema.get('required',[]))-args.keys():
                 continue
-            args = {'days':120} if fn in ('load.txt','rhr.txt') else {}
-            if tools is not None:
-                schema = tools[name]
-                props = schema.get('properties', {})
-                if 'properties' in schema and 'days' not in props:
-                    args.pop('days', None)
-                if 'days' in args:
-                    args['days'] = min(args['days'], props.get('days',{}).get('maximum',120))
-                if {'startDate','endDate'} <= props.keys() and 'days' not in args:
-                    args.update(startDate=(TODAY-dt.timedelta(days=119)).strftime('%Y%m%d'),
-                                endDate=TODAY.strftime('%Y%m%d'))
-                if set(schema.get('required',[]))-args.keys():
-                    continue
+        yield name,args
+
+
+def optional_metrics(tools):
+    for fn, names in OPTIONAL.items():
+        for name,args in requests_for(fn,names,tools):
             value = call(name,args)
-            if isinstance(value,str) and re.search(pattern,value):
-                with open(p(fn),'w') as f:
-                    f.write(value)
-                break
+            if not isinstance(value,str) or not value.strip():
+                continue
+            if fn == 'load.txt':
+                rows = list(load_rows(value))
+                if not rows:
+                    continue
+                detail = 'through '+max(row[0] for row in rows)
+            elif fn == 'fitness.txt':
+                fields = [k for k,v in assessment(value,'').items() if v]
+                if not fields:
+                    continue
+                detail = ', '.join(fields)
+            elif fn == 'recovery.txt':
+                if assessment('',value)['recovery'] is None:
+                    continue
+                detail = 'current'
+            else:
+                if not re.search(r'\d{4}-\d\d-\d\d: \d+ bpm',value):
+                    continue
+                detail = 'history'
+            with open(p(fn)+'.new','w') as f:
+                f.write(value)
+            os.replace(p(fn)+'.new',p(fn))
+            print('[sync]',name,args.get('section',''),detail)
+            break
         else:
-            print('[info] No compatible reading for',names[0],file=sys.stderr)
+            if fn != 'rhr.txt':
+                print('[info] No compatible reading for',EVOLAB[fn]['section'],file=sys.stderr)
+
 
 
 def resting_history():
@@ -234,8 +304,8 @@ def merge_load(raw_recs=None):
         mo, d_, st, lt = item.split()
         ds = dt.datetime.strptime(f'2026 {mo} {d_}', '%Y %b %d').date().isoformat()
         by_d.setdefault(ds, [ds, int(st), int(lt), round(int(st) / int(lt), 2), ''])
-    for m in re.finditer(r'(\d{4}-\d\d-\d\d)\nComment: (.+)\nShort-Term Load: (\d+)\nLong-Term Load: (\d+)\nLoad Ratio: ([\d.]+)', txt('load.txt')):
-        by_d[m[1]] = [m[1], int(m[3]), int(m[4]), float(m[5]), m[2]]
+    for row in load_rows(txt('load.txt')):
+        by_d[row[0]] = row
 
     # Bridge any multi-day gaps (e.g. Sep 16 - Nov 3) from actual COROS activities using calibrated Banister TRIMP EWMA
     if raw_recs:
@@ -337,15 +407,7 @@ def build():
     # Do not advertise an old recovery percentage as today's reading.
     def current(fn):
         return txt(fn) if os.path.isfile(p(fn)) and dt.date.fromtimestamp(os.path.getmtime(p(fn))) == TODAY else ''
-    fit = current('fitness.txt')
-    rec = current('recovery.txt')
-    g = lambda pat, t: (re.search(pat, t) or [None, None])[1]
-    fitness = dict(
-        vo2=g(r'VO2max: (\d+)', fit), level=g(r'Running Level: (\d+)', fit), thr=g(r'Threshold Pace: ([\d:]+)', fit),
-        k5=g(r'5 km Prediction: ([\d:]+)', fit), k10=g(r'10 km Prediction: ([\d:]+)', fit),
-        half=g(r'Half Marathon Prediction: ([\d:]+)', fit), mar=g(r'\nMarathon Prediction: ([\d:]+)', fit),
-        recovery=g(r'Recovery: (\d+)%', rec), recLevel=g(r'Level: (.+)', rec)
-    )
+    fitness = assessment(current('fitness.txt'), current('recovery.txt'))
     weeks = [dict(n=n, name=nm, phase=ph, start=st, focus=fo, note=NOTES.get(n, ''),
                   days=[dict(date=d, kind=k, title=t, mi=mi, detail=de) for d, k, t, mi, de in days]) for n, nm, ph, st, fo, days in W]
 
