@@ -22,7 +22,10 @@ def call(tool, args):
     except Exception: pass
     return t
 
-def p(*a): return os.path.join(HERE, *a)
+def p(*a):
+    # The launch agent builds in isolation but retains the private Mac cache.
+    root = HERE if a[0] in ('dashboard.template.html', 'sprite.svg') else os.environ.get('VENTURA_CACHE', HERE)
+    return os.path.join(root, *a)
 TODAY = dt.date.today()
 
 def parse_records(t):
@@ -42,7 +45,14 @@ def fetch(start=None):
     if start is not None: d = start
     while d <= TODAY:
         e = min(d + dt.timedelta(days=6), TODAY)
-        for r in parse_records(call('querySportRecords', {'startDate': d.strftime('%Y%m%d'), 'endDate': e.strftime('%Y%m%d')})):
+        response = call('querySportRecords', {'startDate': d.strftime('%Y%m%d'), 'endDate': e.strftime('%Y%m%d')})
+        if not isinstance(response, str) or not re.search(r'Sport Records|no (?:sport )?records', response, re.I):
+            raise RuntimeError(f'COROS activity query failed for {d} through {e}; keeping previous data')
+        parsed = parse_records(response)
+        count = re.search(r'\((\d+) records?\)',response)
+        if count and int(count[1]) != len(parsed):
+            raise RuntimeError('Incomplete COROS record list')
+        for r in parsed:
             if r['labelId']:
                 recs[r['labelId']] = r
         d = e + dt.timedelta(days=1)
@@ -50,10 +60,14 @@ def fetch(start=None):
     os.makedirs(p('laps'), exist_ok=True)
     for r in recs.values():
         f = p('laps', r['labelId'] + '.json')
-        if r['st'] in RUN_TYPES and r['date'] >= '2026-07-20' and not os.path.exists(f):
+        if r['st'] in RUN_TYPES and r['date'] >= '2026-07-20' and not valid_laps(f):
             out = subprocess.run(['coros-mcp', 'call-tool', '--tool', 'queryActivityLapData', '--arguments-json',
                                   json.dumps({'labelId': r['labelId'], 'sportType': r['st']})], capture_output=True, text=True).stdout
-            open(f, 'w').write(out)
+            if valid_laps(f, out):
+                with open(f, 'w') as lap_file:
+                    lap_file.write(out)
+            else:
+                print('[warn] No usable laps for', r['date'], '— will retry on next sync')
     for tool, args, fn in [
         ('queryTrainingLoadAssessment', {'days': 120}, 'load.txt'),
         ('queryRestingHeartRate', {'days': 120}, 'rhr.txt'),
@@ -69,6 +83,15 @@ def fetch(start=None):
             open(p(fn), 'w').write(out)
         else:
             print(f"[warn] keeping previous {fn} (empty response from {tool})", file=sys.stderr)
+
+def valid_laps(path, raw=None):
+    try:
+        if raw is None:
+            with open(path) as f:
+                raw = f.read()
+        return bool(json.loads(json.loads(raw)['content'][0]['text']).get('lapGroups'))
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+        return False
 
 def txt(fn):
     fp = p(fn)
