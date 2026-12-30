@@ -2252,9 +2252,9 @@ body{isolation:isolate;background:none}
   #tab-weeks .week-volume .sum-mi{font-size:28px}
 }
 
-/* Keep race labels visible as each set of three values passes underneath. */
+/* The tab scroll area already accounts for the top bar and iPhone safe area. */
 #tab-progress .px-compare #blk-tbl thead{
-  position:sticky;top:calc(var(--header-height) + env(safe-area-inset-top));z-index:2;
+  position:sticky;top:0;z-index:2;
   background:#19191e;clip-path:none;overflow:visible;width:auto;height:auto
 }
 #blk-tbl th{color:var(--ink);font-size:12px;letter-spacing:-.015em}
