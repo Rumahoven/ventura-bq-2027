@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import build
 import mac_sync
+import cloud_sync
 
 
 class MetricsTest(unittest.TestCase):
@@ -125,6 +126,18 @@ class MorningSyncTest(unittest.TestCase):
         with patch('build.call',return_value='Sport Records (2 records)'):
             with self.assertRaisesRegex(RuntimeError, 'Incomplete'):
                 build.morning_changes(live)
+
+    def test_cloud_laps_survive_until_mac_catches_up(self):
+        run = dict(id='123', date=build.TODAY.isoformat(), mi=5.0, secs=2400, splits=[[1.0,480]])
+        base = dict(runs=[], bikes=[], sleep=[])
+        prior = dict(runs=[run], sleep=[])
+        trimmed = dict(runs=[], sleep=[])
+        with self.assertRaisesRegex(ValueError, 'Lost activity'):
+            cloud_sync.validate(trimmed, base, prior)
+        base['runs'].append(run)
+        cloud_sync.validate(trimmed, base, prior)
+        with self.assertRaisesRegex(ValueError, 'Invalid activity'):
+            cloud_sync.validate(dict(prior,runs=[dict(run,location='private')]), base, prior)
 
 
 if __name__ == '__main__':
