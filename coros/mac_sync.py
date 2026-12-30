@@ -17,6 +17,7 @@ REPO = HOME / '.gemini/antigravity/scratch/bq-2027-build'
 LABEL = 'com.eliwarmenhoven.ventura-bq-sync'
 PLIST = HOME / 'Library/LaunchAgents' / (LABEL + '.plist')
 APP = HOME / 'Library/Application Support/Ventura BQ'
+LAST_FULL = APP / 'last-full-sync'
 LOG = REPO / 'coros/sync.log'
 DOMAIN = 'gui/' + str(os.getuid())
 CUTOFF = dt.date(2027, 2, 23)
@@ -33,7 +34,23 @@ def snapshot(html):
     return json.loads(re.search(rb'const D = (.*);', html)[1])
 
 
-def publish():
+def schedule():
+    morning = [dict(Hour=h, Minute=m) for h in range(6, 12) for m in range(0, 60, 15)]
+    return morning + [dict(Hour=12, Minute=0), dict(Hour=18, Minute=0)]
+
+
+def quick_check(now, last_full):
+    # Calendar events can coalesce during sleep. Catch up on a missed full
+    # sync at the first opportunity, even if the Mac wakes up after 8.
+    if not (dt.time(6) <= now.time() < dt.time(12, 15)) or last_full is None:
+        return False
+    morning = dt.datetime.combine(now.date(), dt.time(8))
+    yesterday = now.date() - dt.timedelta(days=1)
+    last_due = morning if now >= morning else dt.datetime.combine(yesterday, dt.time(18))
+    return last_due <= last_full <= now
+
+
+def publish(quick=False):
     # An interrupted rebase in the user's checkout cannot affect this index.
     with tempfile.TemporaryDirectory(prefix='ventura-') as tmp:
         root = Path(tmp)
@@ -46,10 +63,16 @@ def publish():
         source.mkdir()
         for name in ('build.py','plan.py','sprite.svg','dashboard.template.html'):
             (source/name).write_bytes(git('show',head+':coros/'+name))
-        subprocess.run([sys.executable, str(source/'build.py'), '--fetch'],
+        before = snapshot(original)
+        command = [sys.executable, str(source/'build.py'), '--fetch']
+        if quick:
+            command.append('--if-new')
+        subprocess.run(command, input=json.dumps(before).encode() if quick else None,
                        cwd=root, env=env, timeout=1200, check=True)
+        if quick and not (root/'index.html').exists():
+            return
         html = (root/'index.html').read_bytes()
-        before, after = snapshot(original), snapshot(html)
+        after = snapshot(html)
         runs = {r['id']:r for r in after['runs']}
         if after['asof'] < before['asof'] or any(
                 r['id'] not in runs or (r['splits'] and not runs[r['id']]['splits'])
@@ -60,14 +83,17 @@ def publish():
         print('Latest run:', after['runs'][-1]['date'], after['runs'][-1]['mi'], 'mi')
         if before == after:
             print('Already current.')
+            LAST_FULL.touch()
             return
         git('read-tree',head,env=env)
         blob = git('hash-object','-w','--stdin',content=html).decode().strip()
         git('update-index','--add','--cacheinfo','100644',blob,'index.html',env=env)
         tree = git('write-tree',env=env).decode().strip()
         commit = git('commit-tree',tree,'-p',head,'-m',
-                     'Auto-sync COROS data ('+after['asof']+')').decode().strip()
+                     'Auto-sync COROS data ('+after['asof']+')','-m',
+                     'Verified: checked snapshot date, unique runs and preservation of prior runs and splits').decode().strip()
         git('push','origin',commit+':refs/heads/main')
+        LAST_FULL.touch()
         print('Published',commit[:10])
 
 
@@ -103,8 +129,8 @@ def diagnose():
 def install():
     # Install a separate copy so even a conflicted checkout can keep syncing.
     runner = APP/'mac_sync.py'
-    config = dict(Label=LABEL,ProgramArguments=[sys.executable,str(runner)],
-                  RunAtLoad=True,StartCalendarInterval=[dict(Hour=h,Minute=0) for h in (8,18)],
+    config = dict(Label=LABEL,ProgramArguments=[sys.executable,str(runner),'--scheduled'],
+                  RunAtLoad=True,StartCalendarInterval=schedule(),
                   StandardOutPath=str(LOG),StandardErrorPath=str(LOG),
                   EnvironmentVariables={'PATH':os.environ['PATH']})
     PLIST.parent.mkdir(parents=True,exist_ok=True)
@@ -113,15 +139,18 @@ def install():
         backup = APP / ('agent-'+str(time.time_ns())+'.plist')
         backup.write_bytes(old)
         print('Previous schedule backed up at',backup)
-    if Path(__file__).resolve()!=runner.resolve():
-        shutil.copyfile(__file__,runner)
+    previous_runner = runner.read_bytes() if runner.exists() else None
     loaded = subprocess.run(['launchctl','print',DOMAIN+'/'+LABEL],capture_output=True).returncode == 0
     if loaded:
         subprocess.run(['launchctl','bootout',DOMAIN+'/'+LABEL],check=True)
     try:
+        if Path(__file__).resolve()!=runner.resolve():
+            shutil.copyfile(__file__,runner)
         PLIST.write_bytes(plistlib.dumps(config))
         subprocess.run(['launchctl','bootstrap',DOMAIN,str(PLIST)],check=True)
     except Exception:
+        if previous_runner is not None:
+            runner.write_bytes(previous_runner)
         if old:
             PLIST.write_bytes(old)
             if loaded:
@@ -129,7 +158,8 @@ def install():
         else:
             PLIST.unlink(missing_ok=True)
         raise
-    print('Installed. Sync runs at login, 8 am and 6 pm Mac local time. Log:',LOG)
+    print('Installed. Checks at login and every 15 minutes from 6 am through noon. '
+          'Full syncs at 8 am and 6 pm Mac local time. Log:',LOG)
 
 
 def main():
@@ -148,10 +178,13 @@ def main():
     APP.mkdir(parents=True,exist_ok=True)
     with (APP/'sync.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
-        print(dt.datetime.now(),'Starting Ventura BQ COROS sync...',flush=True)
+        now = dt.datetime.now()
+        last = dt.datetime.fromtimestamp(LAST_FULL.stat().st_mtime) if LAST_FULL.exists() else None
+        quick = '--scheduled' in sys.argv and quick_check(now, last)
+        print(now,'Starting Ventura BQ COROS sync...', 'morning check' if quick else 'full', flush=True)
         for attempt in range(3):
             try:
-                publish()
+                publish(quick)
                 break
             except (subprocess.SubprocessError, ValueError) as error:
                 print('Sync failed:',error,flush=True)

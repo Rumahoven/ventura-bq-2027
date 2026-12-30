@@ -1,4 +1,5 @@
-"""Offline regression tests for optional COROS readings."""
+"""Offline regression tests for the COROS sync."""
+import datetime as dt
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import build
+import mac_sync
 
 
 class MetricsTest(unittest.TestCase):
@@ -88,6 +90,41 @@ class MetricsTest(unittest.TestCase):
             build.optional_metrics({name:{} for name in responses})
         for fn, names in build.OPTIONAL.items():
             self.assertEqual(build.txt(fn),responses[names[0]])
+
+
+class MorningSyncTest(unittest.TestCase):
+    def test_quarter_hours_and_missed_full_sync(self):
+        events = [e['Hour'] * 60 + e['Minute'] for e in mac_sync.schedule()]
+        self.assertEqual(events, list(range(6 * 60, 12 * 60 + 1, 15)) + [18 * 60])
+        evening = dt.datetime(2026, 12, 29, 18, 2)
+        morning = dt.datetime(2026, 12, 30, 8)
+        self.assertTrue(mac_sync.quick_check(morning - dt.timedelta(minutes=15), evening))
+        self.assertFalse(mac_sync.quick_check(morning, evening))
+        wake = morning + dt.timedelta(hours=1, minutes=7)
+        self.assertFalse(mac_sync.quick_check(wake, evening))
+        self.assertTrue(mac_sync.quick_check(wake, morning))
+        self.assertFalse(mac_sync.quick_check(morning.replace(hour=18), morning))
+
+    def test_late_upload_and_failed_publication(self):
+        today = build.TODAY.isoformat()
+        live = dict(runs=[], bikes=[], sleep=[dict(date=today, mins=415)])
+        response = (f'Sport Records (1 record)\n1. Run — {today}\n'
+                    'SportType: 100\nDuration: 40:00\nLabelId: 123')
+        with patch('build.call',return_value=response):
+            self.assertTrue(build.morning_changes(live))
+            live['runs'].append(dict(id='123', splits=[]))
+            self.assertTrue(build.morning_changes(live))
+            live['runs'][0]['splits'] = [[1, 480]]
+            self.assertFalse(build.morning_changes(live))
+
+    def test_sleep_arrives_on_a_rest_day(self):
+        live = dict(runs=[], bikes=[], sleep=[])
+        sleep = build.TODAY.isoformat() + '\nMain Sleep (asleep): 7h 15min'
+        with patch('build.call',side_effect=['Sport Records (0 records)', sleep]):
+            self.assertTrue(build.morning_changes(live))
+        with patch('build.call',return_value='Sport Records (2 records)'):
+            with self.assertRaisesRegex(RuntimeError, 'Incomplete'):
+                build.morning_changes(live)
 
 
 if __name__ == '__main__':

@@ -80,7 +80,6 @@ function applyBackup(data, extra) {
   b.avgLrMp=covered.length?one(b.lrMpTotal/covered.length):0;
 }
 applyBackup(D,window.corosBackup);
-const loadedData = JSON.stringify(D);
 
 // The HTML contains the current COROS data. All four tabs share it locally.
 const RACE_DATE = '2027-02-21';
@@ -188,8 +187,7 @@ tabButtons.forEach(btn => btn.addEventListener('click', () => {
 window.addEventListener('pagehide', saveScroll);
 
 // ── Run matching + bike awareness ──
-const bikesByDate = {};
-(D.bikes || []).forEach(b => { (bikesByDate[b.date] ||= []).push(b); });
+let bikesByDate;
 
 function matchWeek(wk) {
   const start = wk.days[0].date, end = wk.days[wk.days.length - 1].date;
@@ -236,77 +234,127 @@ function matchWeek(wk) {
   return {matched, planMi, doneMi, qualMi, keyDays, start, end};
 }
 
-// ── Top Bar & Live Local Calendar Date ──
-const localIso = (() => {
+// The plan follows the local calendar. Only recorded data uses the last sync date.
+function localDay() {
   const n = new Date();
   return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
-})();
-// Use the user's real local calendar day (fallback to D.asof if clock is far off)
-const TODAY_ISO = localIso >= D.asof ? localIso : D.asof;
+}
+const weekTitle = w => ['Back to running','Building endurance','Controlled speed','A lighter week','Race pace practice','Sustained speed','Race rehearsal','Holding race pace','Easing back','Staying sharp','Race week'][w.n-1] || w.name;
+let TODAY_ISO, dLeft, allWeeks, curIdx, curWk, upcomingRuns, weekSessions;
+let stopProgressCharts;
+function prepareDashboard() {
+  const day = localDay();
+  TODAY_ISO = day >= D.asof ? day : D.asof;
+  dLeft = daysBetween(TODAY_ISO, RACE_DATE);
+  $('#top-cd').textContent = `${dLeft}d · Feb 21`;
+  $('#sync-txt').textContent = `COROS · ${fmtMD(D.asof)}`;
+  $('#race-count').textContent = dLeft === 0 ? 'Race day' : `${Math.abs(dLeft)} day${Math.abs(dLeft)===1?'':'s'} ${dLeft>0?'to race':'since race'}`;
+  analysis = weekSessions = undefined;
+  bikesByDate = {};
+  for (const b of D.bikes || []) (bikesByDate[b.date] ||= []).push(b);
+  allWeeks = D.weeks.map(w => ({w, m: matchWeek(w)}));
+  curIdx = allWeeks.findIndex(x => TODAY_ISO >= x.m.start && TODAY_ISO <= x.m.end);
+  if (curIdx === -1) curIdx = TODAY_ISO < allWeeks[0].m.start ? 0 : allWeeks.length - 1;
+  curWk = allWeeks[curIdx];
+  upcomingRuns = allWeeks.flatMap(({m})=>m.matched)
+    .filter(x=>!x.run && x.day.date>=TODAY_ISO && x.day.kind!=='rest').map(x=>x.day);
+}
 
-// A Home Screen app can be resumed for days without a new navigation.
-// Revalidate the two published files on return. Leave the live page alone
-// if nothing changed or the phone is offline.
-(() => {
+function refreshDashboard(next) {
+  // Update the mounted app, even when a navigation would return cached HTML.
+  dashboardUI.preserve(() => {
+    Object.assign(D, next);
+    prepareDashboard();
+    stopProgressCharts?.();
+    stopProgressCharts = undefined;
+    selectedPoints.clear();
+    weeksDrawn = progressDrawn = false;
+    $('#tab-pulse').replaceChildren();
+    for (const panel of $$('[data-panel]:not([hidden])')) drawTab(panel.dataset.panel);
+  });
+}
+
+function watchUpdates() {
   const button = $('.sync-pill'), label = $('#sync-txt');
-  const stamp = `COROS · ${fmtMD(D.asof)}`;
-  const snapshot = $('#coros-snapshot').textContent.trim();
-  let checked = Date.now(), busy = false, timer;
-  label.textContent = stamp;
-  async function check(manual) {
-    if (busy || (!manual && (document.hidden || Date.now()-checked < 60000))) return;
-    busy = true;
-    checked = Date.now();
-    clearTimeout(timer);
-    label.textContent = manual ? 'Checking…' : stamp;
-    const controller = new AbortController();
-    const timeout = setTimeout(()=>controller.abort(), 10000);
-    async function read(url) {
-      const res = await fetch(url,{cache:manual?'reload':'no-cache',signal:controller.signal});
+  let loadedData = JSON.stringify(D);
+  let active, poll, message;
+  const stamp = () => label.textContent = `COROS · ${fmtMD(D.asof)}`;
+  function schedule(delay) {
+    clearTimeout(poll);
+    if (!document.hidden) poll = setTimeout(check,delay);
+  }
+  async function check(manual = false) {
+    if (document.hidden || (active && !manual)) return;
+    active?.abort();
+    clearTimeout(poll);
+    clearTimeout(message);
+    const controller = active = new AbortController();
+    const timeout = setTimeout(()=>controller.abort(),10000);
+    let delay = 120000;
+    if (manual) label.textContent = 'Checking…';
+    else stamp();
+    const version = Date.now();
+    async function read(file) {
+      const url = new URL(file,location.href);
+      url.searchParams.set('_coros',version);
+      const res = await fetch(url,{cache:'no-store',signal:controller.signal});
       if (!res.ok) throw Error('Unavailable');
       return res.text();
     }
     try {
-      const [page,script] = await Promise.all([read(location.href),read('coros-backup.js')]);
-      const line = page.match(/^const D = (.+);$/m);
-      const extra = JSON.parse(script.match(/^window\.corosBackup = (.+);$/m)[1]);
-      if (line[0]!==snapshot || JSON.stringify(extra)!==JSON.stringify(window.corosBackup)) {
-        const next = JSON.parse(line[1]);
-        applyBackup(next,extra);
-        if (next.asof < D.asof) throw Error('Older snapshot');
-        if (JSON.stringify(next)!==loadedData && !document.hidden) {
-          saveScroll();
-          location.reload();
+      // A missing travel supplement must not block the Mac's main snapshot.
+      const [page,extra] = await Promise.all([
+        read('index.html'),
+        read('coros-backup.js').then(script =>
+          JSON.parse(script.match(/^window\.corosBackup = (.+);$/m)[1])
+        ).catch(()=>window.corosBackup)
+      ]);
+      if (active !== controller || document.hidden) return;
+      const next = JSON.parse(page.match(/^const D = (.+);$/m)[1]);
+      applyBackup(next,extra);
+      const runs = new Map(next.runs.map(r=>[r.id,r]));
+      if (!next.asof || next.asof < D.asof || !next.weeks?.length || !next.fitness ||
+          !Array.isArray(next.sleep) || runs.size !== next.runs.length ||
+          D.runs.some(r=>!runs.has(r.id) || (r.splits?.length && !runs.get(r.id).splits?.length))) {
+        throw Error('Older or incomplete snapshot');
+      }
+      const serialized = JSON.stringify(next);
+      if (serialized !== loadedData || localDay() > TODAY_ISO) {
+        // Let the athlete finish reading a detail sheet before replacing its contents.
+        if ($('dialog[open]')) {
+          delay = 10000;
+          stamp();
           return;
         }
-      }
-      if (manual) label.textContent = 'No updates';
+        refreshDashboard(next);
+        loadedData = serialized;
+        window.corosBackup = extra;
+      } else if (manual) label.textContent = 'No updates';
     } catch {
-      if (manual) label.textContent = 'Check failed';
+      delay = 30000;
+      if (active === controller && manual) label.textContent = 'Check failed';
     } finally {
-      busy = false;
       clearTimeout(timeout);
-      if (manual) timer = setTimeout(()=>label.textContent=stamp,2200);
+      if (active === controller) {
+        active = null;
+        if (manual) message = setTimeout(stamp,2200);
+        schedule(delay);
+      }
     }
   }
+  function resume() {
+    // A request suspended by iOS can otherwise block every subsequent check.
+    active?.abort();
+    active = null;
+    schedule(0);
+  }
   button.addEventListener('click',()=>check(true));
-  document.addEventListener('visibilitychange',()=>check(false));
-  window.addEventListener('pageshow',e=>{if (e.persisted) check(false);});
-  window.addEventListener('online',()=>check(false));
-})();
-
-
-const dLeft = daysBetween(TODAY_ISO, RACE_DATE);
-$('#top-cd').textContent = `${dLeft}d · Feb 21`;
-
-const weekTitle = w => ['Back to running','Building endurance','Controlled speed','A lighter week','Race pace practice','Sustained speed','Race rehearsal','Holding race pace','Easing back','Staying sharp','Race week'][w.n-1] || w.name;
-const allWeeks = (D.weeks || []).map(w => ({w, m: matchWeek(w)}));
-let curIdx = allWeeks.findIndex(x => TODAY_ISO >= x.m.start && TODAY_ISO <= x.m.end);
-if (curIdx === -1) curIdx = TODAY_ISO < allWeeks[0].m.start ? 0 : allWeeks.length - 1;
-const curWk = allWeeks[curIdx];
-// The plan follows the local calendar. Only recorded data uses the last sync date.
-const upcomingRuns = allWeeks.flatMap(({m})=>m.matched)
-  .filter(x=>!x.run && x.day.date>=TODAY_ISO && x.day.kind!=='rest').map(x=>x.day);
+  document.addEventListener('visibilitychange',resume);
+  window.addEventListener('pageshow',e=>{if (e.persisted) resume();});
+  window.addEventListener('focus',()=>check());
+  window.addEventListener('online',resume);
+  check();
+}
 
 // ── Render Tab 1: Weekly Summary ──
 // Keep values and their units together as the target line wraps.
@@ -315,7 +363,6 @@ function cueLine(value) {
 }
 
 // Scale each interval by its prescribed duration or distance, as in Pulse.
-let weekSessions;
 function effortStrip(day,blocks) {
   if (!blocks.length) return '';
   weekSessions ??= pulseSessions(D);
@@ -642,7 +689,9 @@ function renderWeeks() {
     $('#completed-list').innerHTML = past.map(p => renderWeekCard(p.item, p.idx, false)).join('');
   }
   $('#active-list').innerHTML = active.map(a => renderWeekCard(a.item, a.idx, a.idx === curIdx)).join('');
+}
 
+function bindWeekControls() {
   $('#completed-btn').addEventListener('click', e => {
     dashboardUI.fold(e.currentTarget, $('#completed-list'));
   });
@@ -777,16 +826,16 @@ function renderProgress() {
       <div class="read-v num">14 mi <small>at 6:24/mi</small></div></div>
       <div class="read-s"><span>7 mi at 6:27 → 7 mi at 6:21</span><span>166 bpm max</span></div>
     </div>`;
-  $('#tab-progress').addEventListener('click',e=>{
+  $('#tab-progress').onclick=e=>{
     const button=e.target.closest('.prog-info');
     if(button) dashboardUI.fold(button,button.parentElement.querySelector('.prog-detail'));
-  });
+  };
 
   // Sleep and recovery over the last 30 nights
   const sl = (D.sleep || []).filter(s => s.mins > 0).slice(-30);
   const sleepView={key:'mins',index:null};
   $('#rec-verdict').textContent=sl.length?sl.length+' recorded nights':'No sleep records';
-  if(!sl.length) $('#night-controls').hidden=true;
+  $('#night-controls').hidden=!sl.length;
 
   // Training block comparison
   const blks = D.blocks || [];
@@ -829,7 +878,7 @@ function renderProgress() {
   }
 
   const series = {easyRuns, mpEfforts, under166, loadLabel, currentLoad, sl, sleepView};
-  sizeChart('#ef-wrap',620,width => drawProgressCharts(width,series));
+  stopProgressCharts = sizeChart('#ef-wrap',620,width => drawProgressCharts(width,series));
 }
 
 function drawProgressCharts(chartWidth,{easyRuns,mpEfforts,under166,loadLabel,currentLoad,sl,sleepView}) {
@@ -1181,7 +1230,6 @@ function selectPace(i) {
 }
 
 function renderVentura() {
-  $('#race-count').textContent = dLeft === 0 ? 'Race day' : `${Math.abs(dLeft)} day${Math.abs(dLeft)===1?'':'s'} ${dLeft>0?'to race':'since race'}`;
   $('#race-map').innerHTML = valleyMap();
   // Bring in the static relief only on first use. The route and labels
   // are immediately visible even when the image arrives over a slow link.
@@ -1255,14 +1303,18 @@ function sizeChart(selector,limit,draw) {
     }
   }
   render();
-  new ResizeObserver(([entry]) => {
+  const observer = new ResizeObserver(([entry]) => {
     if (!entry.contentRect.width || fit(entry.contentRect.width)===width) return;
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(render);
-  }).observe(host);
+  });
+  observer.observe(host);
+  return () => { observer.disconnect(); cancelAnimationFrame(frame); };
 }
 
 // Boot
+prepareDashboard();
+bindWeekControls();
 $('#go-pulse').onclick = () => setTab('pulse');
 (() => {
   const hashTab = location.hash.slice(1);
@@ -1276,3 +1328,4 @@ window.addEventListener('hashchange', () => {
   const t = location.hash.slice(1);
   if (VALID_TABS.has(t)) setTab(t, { updateHash: false });
 });
+watchUpdates();

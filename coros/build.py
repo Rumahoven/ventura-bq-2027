@@ -195,20 +195,48 @@ def resting_history():
     return rows
 
 
+def activity_records(start, end):
+    response = call('querySportRecords', {'startDate': start.strftime('%Y%m%d'), 'endDate': end.strftime('%Y%m%d')})
+    if not isinstance(response, str) or not re.search(r'Sport Records|no (?:sport )?records', response, re.I):
+        raise RuntimeError(f'COROS activity query failed for {start} through {end}; keeping previous data')
+    parsed = parse_records(response)
+    count = re.search(r'\((\d+) records?\)', response)
+    if count and int(count[1]) != len(parsed):
+        raise RuntimeError('Incomplete COROS record list')
+    return parsed
+
+
+def morning_changes(published):
+    # Compare with what made it to the site. A failed push can leave the Mac
+    # cache ahead of the published runs, even when COROS hasn't changed again.
+    recent = activity_records(TODAY - dt.timedelta(days=1), TODAY)
+    complete = {r['id'] for r in published['runs'] if r['splits']}
+    rides = [(b['date'], b['mins']) for b in published['bikes']]
+    for r in recent:
+        if r['st'] in RUN_TYPES and r['labelId'] not in complete:
+            return True
+        if r['st'] in BIKE_TYPES:
+            h, m, s = ([0] + [int(x) for x in (r['dur'] or '0:0').split(':')])[-3:]
+            ride = (r['date'], round((h * 3600 + m * 60 + s) / 60))
+            if ride not in rides:
+                return True
+            rides.remove(ride)
+    today = TODAY.isoformat()
+    if any(n['date'] == today and n['mins'] for n in published['sleep']):
+        return False
+    sleep = call('querySleepOverview', {'days': 2})
+    return isinstance(sleep, str) and any(
+        block.startswith(today + '\n') and 'Main Sleep (asleep):' in block
+        for block in re.split(r'\n(?=\d{4}-\d\d-\d\d\n)', sleep))
+
+
 def fetch(start=None):
     recs = {r['labelId']: r for r in json.load(open(p('all_records.json')))} if os.path.exists(p('all_records.json')) else {}
     d = max(dt.date(2026, 7, 13), TODAY - dt.timedelta(days=21)) if recs else dt.date(2026, 7, 13)
     if start is not None: d = start
     while d <= TODAY:
         e = min(d + dt.timedelta(days=6), TODAY)
-        response = call('querySportRecords', {'startDate': d.strftime('%Y%m%d'), 'endDate': e.strftime('%Y%m%d')})
-        if not isinstance(response, str) or not re.search(r'Sport Records|no (?:sport )?records', response, re.I):
-            raise RuntimeError(f'COROS activity query failed for {d} through {e}; keeping previous data')
-        parsed = parse_records(response)
-        count = re.search(r'\((\d+) records?\)',response)
-        if count and int(count[1]) != len(parsed):
-            raise RuntimeError('Incomplete COROS record list')
-        for r in parsed:
+        for r in activity_records(d, e):
             if r['labelId']:
                 recs[r['labelId']] = r
         d = e + dt.timedelta(days=1)
@@ -472,5 +500,8 @@ def build():
     print('built', len(runs), 'runs,', len(bikes), 'bikes,', len(load), 'load days,', len(rhr), 'rhr,', len(hrv), 'hrv,', len(sleep), 'sleep nights, asof', TODAY)
 
 if __name__ == '__main__':
+    if '--if-new' in sys.argv and not morning_changes(json.load(sys.stdin)):
+        print('No new activities or sleep since the last publication.')
+        sys.exit(0)
     if '--fetch' in sys.argv: fetch()
     build()

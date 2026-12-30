@@ -325,7 +325,7 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
     find('#px-topic').textContent=document.getElementById(key).querySelector('h2').textContent;
     labelTables(dialog);
   }
-  root.addEventListener('click',e=>{
+  root.onclick=e=>{
     const trigger=e.target.closest('[data-info],[data-chart]');
     if(!trigger) return;
     if(trigger.dataset.chart){
@@ -380,5 +380,5 @@ window.renderPulse = function renderPulse({easy,mp}=pulseAnalysis(D)){
           ${table(['Lap','Miles','Pace','Bpm','Uphill'],selected.splits.map((s,i)=>[i+1,s[0].toFixed(2),clock(s[1]),s[2]||'—',s[5]+' ft']))}
           <p>Pace is time per mile. Heart rate is the lap average in beats per minute.</p>`);break;
     }
-  });
+  };
 };
