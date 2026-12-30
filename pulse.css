@@ -128,7 +128,23 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 }
 .seg-btn.on .ic{color:var(--accent)}
 
-.sync-wrap{display:flex;justify-content:flex-end}
+.sync-wrap{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+.sync-start{
+  display:inline-flex;align-items:center;gap:5px;position:relative;min-height:40px;
+  padding:0 10px;font-size:12px;font-weight:600;color:var(--accent-hi);
+  text-decoration:none;isolation:isolate;-webkit-tap-highlight-color:transparent
+}
+.sync-start::before{
+  content:"";position:absolute;inset:5px 0;z-index:-1;border-radius:999px;
+  background:#86bcff14;border:1px solid #86bcff30
+}
+.sync-start:is(:hover,:active,:focus-visible)::before{background:#86bcff29}
+.sync-start .ic{width:15px;height:15px;fill:none}
+@media(max-width:355px),(min-width:861px) and (max-width:980px){
+  .sync-wrap{gap:6px}
+  .sync-start span{display:none}
+  .sync-start{padding:0 9px}
+}
 .sync-pill{
   display:inline-flex;
   align-items:center;

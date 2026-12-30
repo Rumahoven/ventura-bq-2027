@@ -58,7 +58,7 @@ html.waiting-art .tab-layer::before{opacity:0}
   root.classList.add('starting', 'waiting-art');
 })();
 </script>
-<link rel="stylesheet" href="pulse.css?v=27">
+<link rel="stylesheet" href="pulse.css?v=28">
 <link rel="stylesheet" href="pulse-history.css?v=2">
 <script defer src="valley.js?v=3"></script>
 <script defer src="dashboard-motion.js?v=9"></script>
@@ -70,7 +70,7 @@ html.waiting-art .tab-layer::before{opacity:0}
 <script defer src="pulse-analysis.js?v=3"></script>
 <script defer src="pulse-view.js?v=12"></script>
 <script defer src="coros-backup.js"></script>
-<script defer src="dashboard.js?v=14"></script>
+<script defer src="dashboard.js?v=15"></script>
 </head>
 <body>
 <!--__SPRITE__-->
@@ -104,6 +104,10 @@ html.waiting-art .tab-layer::before{opacity:0}
 
     <div class="sync-wrap">
       <button type="button" class="sync-pill" style="min-height:40px" title="Check for published dashboard updates"><span class="sync-dot"></span><span id="sync-txt" aria-live="polite">COROS</span></button>
+      <a class="sync-start" aria-label="Start COROS sync on GitHub" title="Start COROS sync on GitHub" href="https://github.com/Rumahoven/ventura-bq-2027/actions/workflows/ventura-sync.yml" target="_blank" rel="noopener noreferrer">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 10a8.5 8.5 0 0 0-14.7-3.7L3.5 9m0-5v5h5m-5 5a8.5 8.5 0 0 0 14.7 3.7l2.3-2.7m0 5v-5h-5"/></svg>
+        <span>Sync</span>
+      </a>
     </div>
   </div>
 </header>

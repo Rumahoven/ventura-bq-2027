@@ -276,12 +276,32 @@ function refreshDashboard(next) {
 
 function watchUpdates() {
   const button = $('.sync-pill'), label = $('#sync-txt');
+  const start = $('.sync-start');
+  // The device's Shortcut owns the GitHub permission. Never pass a token,
+  // callback URL or any dashboard data through the link.
+  if (start && (/iPhone|iPod|iPad/.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) {
+    start.href = 'shortcuts://run-shortcut?name=Ventura%20Sync';
+    start.removeAttribute('target');
+    start.title = 'Start COROS sync with Ventura Sync';
+    start.setAttribute('aria-label',start.title);
+  }
+  // Opening Shortcuts or GitHub doesn't confirm a sync. Look for the new
+  // publication for two minutes, even if iOS suspended and restored the app.
+  const followKey = 'venturaSyncUntil';
+  let followUntil = 0;
+  try { followUntil = Number(sessionStorage.getItem(followKey)) || 0; } catch {}
+  start?.addEventListener('click',()=>{
+    followUntil = Date.now() + 120000;
+    try { sessionStorage.setItem(followKey,String(followUntil)); } catch {}
+    schedule(12000);
+  });
   let loadedData = JSON.stringify(D);
   let active, poll, message;
   const stamp = () => label.textContent = `COROS · ${fmtMD(D.asof)}`;
   function schedule(delay) {
     clearTimeout(poll);
-    if (!document.hidden) poll = setTimeout(check,delay);
+    if (!document.hidden) poll = setTimeout(check,Date.now() < followUntil ? Math.min(delay,12000) : delay);
   }
   async function check(manual = false) {
     if (document.hidden || (active && !manual)) return;
